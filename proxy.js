@@ -133,6 +133,12 @@ function listKiosks() {
   } catch(e) { return []; }
 }
 
+const MAX_STOPS = 4;
+function checkStops(body) {
+  if (body && Array.isArray(body.stops) && body.stops.length > MAX_STOPS)
+    throw new Error(`Max ${MAX_STOPS} hållplatser per kiosk`);
+}
+
 // ── Default config template ────────────────────────────────
 function defaultConfig(slug) {
   return {
@@ -142,6 +148,7 @@ function defaultConfig(slug) {
     accenttext:  '#ffffff',
     brand:       '',
     brandcolor:  false,
+    hideBrandText: false,
     qr:          '',
     qrlabel:     'Öppna i\nmobilen',
     stops:       [],
@@ -305,6 +312,7 @@ const server = http.createServer(async (req, res) => {
     if (!requireAuth(req, res)) return;
     try {
       const body = JSON.parse(await readBody(req));
+      checkStops(body);
       const slug = (body.slug || '').toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_-]/g, '');
       if (!slugOk(slug)) return json(res, 400, { error: 'Ogiltigt slug' });
       const dir = path.join(DATA_DIR, slug);
@@ -346,6 +354,7 @@ const server = http.createServer(async (req, res) => {
       try {
         const body = JSON.parse(await readBody(req));
         if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+        checkStops(body);
         const existing = readJSON(cfgFile, defaultConfig(slug));
         writeJSON(cfgFile, { ...existing, ...body, slug });
         console.log(`[api] Config sparad: ${slug}`);

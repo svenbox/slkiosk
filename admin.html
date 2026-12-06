@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>slkiosk Admin</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Barlow+Condensed:wght@600;700;800&display=swap">
 <style>
 @font-face{font-family:'SL Gothic Text 2';src:url('https://afde-slweb-prod-axgjc2gedaepaveg.z01.azurefd.net/styleguide/8.3.0/staticcss/slgothictext2-bold.woff2') format('woff2');font-weight:700;}
 @font-face{font-family:'SL Gothic Text 2';src:url('https://afde-slweb-prod-axgjc2gedaepaveg.z01.azurefd.net/styleguide/8.3.0/staticcss/slgothictext2-regular.woff2') format('woff2');font-weight:400;}
@@ -144,36 +145,50 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:1
 .stop-row-headers { display:grid;grid-template-columns:1fr 90px 80px 36px;gap:8px;margin-bottom:4px; }
 
 /* ── THEME PICKER ── */
-.theme-grid { display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:4px; }
-.theme-card { border:2px solid var(--border);border-radius:10px;overflow:hidden;cursor:pointer;transition:all .15s;background:var(--card); }
+.theme-grid { display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:6px; }
+.theme-card { position:relative;border:2px solid var(--border);border-radius:12px;overflow:hidden;cursor:pointer;transition:all .15s;background:var(--card);display:flex;flex-direction:column; }
 .theme-card:hover { border-color:var(--blue);transform:translateY(-2px);box-shadow:0 4px 16px rgba(0,91,153,0.15); }
-.theme-card.active { border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,91,153,0.15); }
-.theme-preview { height:110px;padding:6px;display:flex;flex-direction:column;gap:3px; }
-.transit-preview { background:#1a2535; }
-.modern-preview  { background:linear-gradient(135deg,#1a2535 0%,#2a3550 100%); }
-.bold-preview    { background:#000; }
-.tp-topbar  { height:14px;background:rgba(255,255,255,0.12);border-radius:2px; }
-.tp-topbar.thick { height:17px;border-radius:1px; }
-.tp-ticker  { height:10px;background:rgba(255,255,255,0.08);border-radius:2px; }
-.tp-ticker.glass { background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.12);border-radius:4px; }
-.tp-ticker.slim  { height:8px;border:1px solid rgba(255,255,255,0.1);border-radius:1px; }
-.tp-modules { display:grid;grid-template-columns:1fr 1fr;gap:3px;flex:1; }
-.tp-mod { background:rgba(255,255,255,0.06);border-radius:2px;overflow:hidden;display:flex;flex-direction:column; }
-.tp-mod.glass { background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.1);border-radius:5px; }
-.tp-mod.dark  { background:#0d0d0d;border:1px solid rgba(255,255,255,0.08);border-radius:1px; }
-.tp-mod-hdr { height:16px; }
-.tp-mod-hdr.blue { background:#005b99; }
-.tp-mod-hdr.red  { background:#d4171e; }
-.tp-mod-hdr.thick-hdr { height:20px; }
-.tp-rows { flex:1;padding:3px;display:flex;flex-direction:column;gap:2px; }
-.tp-rows::before,.tp-rows::after,.bold-rows::before,.bold-rows::after {
-  content:'';display:block;height:4px;background:rgba(255,255,255,0.1);border-radius:1px;
-}
-.bold-rows::before,.bold-rows::after { height:6px;background:rgba(255,255,255,0.15); }
-.tp-footer { height:20px;background:rgba(255,255,255,0.06);border-radius:2px; }
-.tp-footer.glass { background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.1);border-radius:5px; }
-.tp-footer.dark  { background:#0d0d0d;border:1px solid rgba(255,255,255,0.08);border-radius:1px; }
-.theme-label { font-size:0.88rem;font-weight:700;padding:6px 10px 2px; }
+.theme-card.active { border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,91,153,0.22); }
+.theme-card.active .theme-label::after { content:'✓ Vald';background:var(--blue);color:#fff;font-size:0.7rem;font-weight:700;padding:2px 9px;border-radius:99px; }
+.theme-card.active .theme-label { color:var(--blue); }
+.theme-tag { font-size:0.78rem;font-weight:600;color:var(--text2);padding:0 12px 4px; }
+.theme-points { list-style:none;padding:0 12px 12px;margin:0;font-size:0.72rem;color:var(--text3);line-height:1.55; }
+.theme-points li::before { content:'• ';color:var(--blue); }
+.theme-note { font-size:0.74rem;color:var(--text3);margin-top:8px;line-height:1.5; }
+/* Miniatyr av en riktig kiosk – samma typsnitt/former som på skärmen */
+.mk { --mk-accent:#1a2535;background:var(--mk-accent);aspect-ratio:16/12.5;padding:1em;display:flex;flex-direction:column;gap:.8em;font-size:9.5px;color:#fff;overflow:hidden;line-height:1.2; }
+.mk-top { display:flex;justify-content:space-between;align-items:center;gap:.6em; }
+.mk-brand { font-weight:700;font-size:1.5em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0; }
+.mk-clock { font-weight:700;font-size:1.6em;letter-spacing:.04em; }
+.mk-boards { display:grid;grid-template-columns:1fr 1fr;gap:.8em;flex:1;min-height:0; }
+.mk-board { display:flex;flex-direction:column;overflow:hidden;background:#181b21; }
+.mk-hdr { flex-shrink:0;padding:.55em .75em;font-weight:700;font-size:1.15em;white-space:nowrap;overflow:hidden; }
+.mk-hdr.blue { background:#005b99; } .mk-hdr.red { background:#d4171e; }
+.mk-row { flex-shrink:0;display:grid;grid-template-columns:2.4em minmax(0,1fr) auto;gap:.55em;align-items:center;padding:.5em .75em;border-bottom:1px solid rgba(255,255,255,.07); }
+.mk-row b { background:rgba(255,255,255,.16);border-radius:.3em;text-align:center;padding:.15em 0;font-weight:700; }
+.mk-row span { white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+.mk-row i { white-space:nowrap;font-style:normal;font-weight:700;color:#3dba6a; }
+/* Transit */
+.mk-transit { font-family:'SL Gothic Text 2',system-ui,sans-serif; }
+.mk-transit .mk-board { border-radius:3px; }
+/* Modern – glas, stora rundade hörn */
+.mk-modern { font-family:'Inter',system-ui,sans-serif;padding:1.2em;gap:1em;background-image:linear-gradient(135deg,rgba(255,255,255,.10),rgba(0,0,0,.18)); }
+.mk-modern .mk-boards { gap:1em; }
+.mk-modern .mk-board { background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.22);border-radius:1.4em;box-shadow:0 .7em 1.8em rgba(0,0,0,.28); }
+.mk-modern .mk-row { padding:.5em .9em;border-bottom:1px solid rgba(255,255,255,.08); }
+.mk-modern .mk-row b { border-radius:1em; }
+.mk-modern .mk-hdr { padding:.6em .9em; }
+/* Bold – svart, tjock, smal text */
+.mk-bold { font-family:'Barlow Condensed',system-ui,sans-serif;text-transform:uppercase;gap:.6em;padding:.8em; }
+.mk-bold .mk-brand { font-size:1.7em;font-weight:800;letter-spacing:.03em; }
+.mk-bold .mk-clock { font-size:2em;font-weight:800; }
+.mk-bold .mk-boards { gap:.6em; }
+.mk-bold .mk-board { background:#0d0d0d;border:2px solid rgba(255,255,255,.14);border-radius:2px; }
+.mk-bold .mk-hdr { font-size:1.4em;font-weight:800;letter-spacing:.05em;padding:.45em .7em; }
+.mk-bold .mk-row { font-size:1.25em;font-weight:800;border-bottom:0;padding:.3em .55em; }
+.mk-bold .mk-row:nth-child(even) { background:#161616; }
+.mk-bold .mk-row b { border-radius:2px;background:#fff;color:#000; }
+.theme-label { display:flex;justify-content:space-between;align-items:center;font-size:0.95rem;font-weight:700;padding:10px 12px 2px; }
 .theme-desc  { font-size:0.68rem;color:var(--text3);padding:0 10px 8px;line-height:1.4; }
 .map-wrap { border-radius:10px;overflow:hidden;border:1.5px solid var(--border);margin-top:8px; }
 #kiosk-map { height:280px;width:100%;background:#e8e0d8; }
@@ -207,12 +222,24 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:1
 .logo-zone-btn:hover { background:var(--blue-dark); }
 .logo-preview-wrap{margin-top:16px;display:none;}
 .logo-preview-wrap.show{display:block;}
-.logo-preview-inner{background:#1a2535;border-radius:10px;padding:20px;display:flex;align-items:center;gap:16px;}
-.logo-preview-img{height:48px;max-width:200px;object-fit:contain;filter:brightness(0) invert(1);}
+.logo-preview-inner{background:#1a2535;border-radius:10px;padding:14px 18px;display:flex;align-items:center;gap:16px;min-height:96px;}
+.logo-preview-inner .lp-text{flex:1;min-width:0;}
+.logo-preview-inner .lp-clock{color:#fff;font-weight:700;font-size:1.6rem;letter-spacing:.04em;opacity:.9;}
+.logo-preview-inner.logo-only .lp-text .logo-preview-name{display:none;}
+.logo-preview-inner.logo-only .logo-preview-img{max-width:75%;}
+.logo-preview-img{height:68px;max-width:55%;object-fit:contain;filter:brightness(0) invert(1);}
 .logo-preview-img.color{filter:none;}
 .logo-preview-label{font-size:0.75rem;color:rgba(255,255,255,0.5);}
 .logo-preview-name{font-size:1.1rem;font-weight:700;color:white;}
 .logo-actions{display:flex;gap:8px;margin-top:10px;align-items:center;}
+.sw{display:flex;align-items:center;gap:10px;font-size:0.82rem;font-weight:600;color:var(--text);cursor:pointer;user-select:none;margin-top:12px;}
+.sw input{position:absolute;opacity:0;pointer-events:none;}
+.sw-track{width:38px;height:22px;border-radius:99px;background:#c3c8d0;position:relative;transition:background .15s;flex-shrink:0;}
+.sw-track::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s;box-shadow:0 1px 3px rgba(0,0,0,.3);}
+.sw input:checked + .sw-track{background:var(--blue);}
+.sw input:checked + .sw-track::after{transform:translateX(16px);}
+.sw input:focus-visible + .sw-track{outline:2px solid var(--blue);outline-offset:2px;}
+.logo-tip{font-size:0.74rem;color:var(--text3);margin-top:8px;line-height:1.5;}
 .logo-toggle{display:flex;align-items:center;gap:6px;font-size:0.78rem;color:var(--text2);cursor:pointer;user-select:none;}
 
 /* ── INFO TICKER ── */
@@ -342,45 +369,43 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:1
           <label class="form-label">Grafisk profil</label>
           <div class="theme-grid" id="theme-grid">
             <div class="theme-card active" data-theme="transit" onclick="pickTheme('transit')">
-              <div class="theme-preview transit-preview">
-                <div class="tp-topbar"></div>
-                <div class="tp-ticker"></div>
-                <div class="tp-modules">
-                  <div class="tp-mod"><div class="tp-mod-hdr blue"></div><div class="tp-rows"></div></div>
-                  <div class="tp-mod"><div class="tp-mod-hdr red"></div><div class="tp-rows"></div></div>
+              <div class="mk mk-transit">
+                <div class="mk-top"><span class="mk-brand" data-mk-brand>Din kiosk</span><span class="mk-clock">12:34</span></div>
+                <div class="mk-boards">
+                  <div class="mk-board"><div class="mk-hdr blue">Tunnelbana</div><div class="mk-row"><b>18</b><span>Hässelby strand</span><i>3 min</i></div><div class="mk-row"><b>17</b><span>Åkeshov</span><i>7 min</i></div><div class="mk-row"><b>19</b><span>Hagsätra</span><i>12 min</i></div></div>
+                  <div class="mk-board"><div class="mk-hdr red">Buss</div><div class="mk-row"><b>4</b><span>Gullmarsplan</span><i>1 min</i></div><div class="mk-row"><b>55</b><span>Sofia</span><i>6 min</i></div><div class="mk-row"><b>96</b><span>Slussen</span><i>9 min</i></div></div>
                 </div>
-                <div class="tp-footer"></div>
               </div>
               <div class="theme-label">Transit</div>
-              <div class="theme-desc">SL-typsnitt · Kompakt · Professionell</div>
+              <div class="theme-tag">Som SL:s egna skärmar</div>
+              <ul class="theme-points"><li>Platt och kompakt</li><li>SL:s typsnitt (SL Gothic)</li><li>Rymmer mycket information</li></ul>
             </div>
             <div class="theme-card" data-theme="modern" onclick="pickTheme('modern')">
-              <div class="theme-preview modern-preview">
-                <div class="tp-topbar"></div>
-                <div class="tp-ticker glass"></div>
-                <div class="tp-modules">
-                  <div class="tp-mod glass"><div class="tp-mod-hdr blue"></div><div class="tp-rows"></div></div>
-                  <div class="tp-mod glass"><div class="tp-mod-hdr red"></div><div class="tp-rows"></div></div>
+              <div class="mk mk-modern">
+                <div class="mk-top"><span class="mk-brand" data-mk-brand>Din kiosk</span><span class="mk-clock">12:34</span></div>
+                <div class="mk-boards">
+                  <div class="mk-board"><div class="mk-hdr blue">Tunnelbana</div><div class="mk-row"><b>18</b><span>Hässelby strand</span><i>3 min</i></div><div class="mk-row"><b>17</b><span>Åkeshov</span><i>7 min</i></div><div class="mk-row"><b>19</b><span>Hagsätra</span><i>12 min</i></div></div>
+                  <div class="mk-board"><div class="mk-hdr red">Buss</div><div class="mk-row"><b>4</b><span>Gullmarsplan</span><i>1 min</i></div><div class="mk-row"><b>55</b><span>Sofia</span><i>6 min</i></div><div class="mk-row"><b>96</b><span>Slussen</span><i>9 min</i></div></div>
                 </div>
-                <div class="tp-footer glass"></div>
               </div>
               <div class="theme-label">Modern</div>
-              <div class="theme-desc">Inter · Glasmorfism · Luftig</div>
+              <div class="theme-tag">Mjukt och luftigt</div>
+              <ul class="theme-points"><li>Genomskinliga glasrutor</li><li>Stora rundade hörn</li><li>Typsnitt: Inter</li></ul>
             </div>
             <div class="theme-card" data-theme="bold" onclick="pickTheme('bold')">
-              <div class="theme-preview bold-preview">
-                <div class="tp-topbar thick"></div>
-                <div class="tp-ticker slim"></div>
-                <div class="tp-modules">
-                  <div class="tp-mod dark"><div class="tp-mod-hdr blue thick-hdr"></div><div class="tp-rows bold-rows"></div></div>
-                  <div class="tp-mod dark"><div class="tp-mod-hdr red thick-hdr"></div><div class="tp-rows bold-rows"></div></div>
+              <div class="mk mk-bold">
+                <div class="mk-top"><span class="mk-brand" data-mk-brand>Din kiosk</span><span class="mk-clock">12:34</span></div>
+                <div class="mk-boards">
+                  <div class="mk-board"><div class="mk-hdr blue">Tunnelbana</div><div class="mk-row"><b>18</b><span>Hässelby strand</span><i>3 min</i></div><div class="mk-row"><b>17</b><span>Åkeshov</span><i>7 min</i></div><div class="mk-row"><b>19</b><span>Hagsätra</span><i>12 min</i></div></div>
+                  <div class="mk-board"><div class="mk-hdr red">Buss</div><div class="mk-row"><b>4</b><span>Gullmarsplan</span><i>1 min</i></div><div class="mk-row"><b>55</b><span>Sofia</span><i>6 min</i></div><div class="mk-row"><b>96</b><span>Slussen</span><i>9 min</i></div></div>
                 </div>
-                <div class="tp-footer dark"></div>
               </div>
               <div class="theme-label">Bold</div>
-              <div class="theme-desc">Barlow Condensed · Maximal kontrast</div>
+              <div class="theme-tag">Syns på långt håll</div>
+              <ul class="theme-points"><li>Svart bakgrund, tjock text</li><li>Skarpa hörn, hög kontrast</li><li>Smalt typsnitt: Barlow Condensed</li></ul>
             </div>
           </div>
+          <div class="theme-note">Profilen styr typsnitt, former och kontrast. Färgen på skärmen väljer du under <b>Bakgrundsfärg</b> nedan – förhandsvisningen följer den.</div>
         </div>
 
         <div class="form-row-2">
@@ -418,13 +443,20 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:1
             </button>
           </div>
           <div class="logo-preview-wrap" id="logo-preview-wrap">
+            <div class="logo-preview-label" style="color:var(--text3);margin-bottom:6px">Förhandsvisning av skärmens topprad</div>
             <div class="logo-preview-inner" id="logo-preview-bg">
               <img id="logo-preview-img" class="logo-preview-img" src="" alt="">
-              <div>
-                <div class="logo-preview-label">Förhandsvisning på kiosken</div>
+              <div class="lp-text">
                 <div class="logo-preview-name" id="logo-preview-name"></div>
               </div>
+              <div class="lp-clock">12:34</div>
             </div>
+            <label class="sw">
+              <input type="checkbox" id="cfg-hidebrandtext" onchange="updateLogoPreview()">
+              <span class="sw-track"></span>
+              Visa bara logotypen – dölj organisationsnamnet
+            </label>
+            <div class="logo-tip">Logotypen får ta stor plats i toppraden. Bäst resultat: SVG eller PNG med genomskinlig bakgrund. Har loggan en egen bakgrundsfärg (t.ex. vit ruta), kryssa i &quot;Originalfärger&quot;.</div>
             <div class="logo-actions">
               <label class="logo-toggle">
                 <input type="checkbox" id="cfg-brandcolor" onchange="updateLogoPreview()">
@@ -488,9 +520,9 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:1
           <div></div>
         </div>
         <div class="stops-list" id="stops-list"></div>
-        <button class="btn-add-stop" onclick="addStop()">
+        <button class="btn-add-stop" id="add-stop-btn" onclick="addStop()">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-          Lägg till hållplats
+          <span id="add-stop-label">Lägg till hållplats</span>
         </button>
       </div>
 
@@ -679,6 +711,8 @@ async function openEdit(slug) {
     setLocationDisplay(null, editCfg.lat, editCfg.lon);
   }
   document.getElementById('cfg-brandcolor').checked = !!editCfg.brandcolor;
+  document.getElementById('cfg-hidebrandtext').checked = !!editCfg.hideBrandText;
+  updateThemePreviews();
 
   // Logo preview
   if (editCfg.logoFile) {
@@ -779,6 +813,7 @@ function renderStops() {
       sel.classList.remove('show');
     }
   });
+  updateAddStopBtn();
 }
 
 let stopSearchTimers = {};
@@ -896,7 +931,21 @@ function clearStop(i) {
   if (sel)  sel.classList.remove('show');
 }
 
+const MAX_STOPS = 4;
+function updateAddStopBtn() {
+  const n = (editCfg.stops || []).length;
+  const btn = document.getElementById('add-stop-btn');
+  if (!btn) return;
+  const full = n >= MAX_STOPS;
+  btn.disabled = full;
+  btn.style.opacity = full ? '.55' : '';
+  btn.style.cursor  = full ? 'not-allowed' : '';
+  document.getElementById('add-stop-label').textContent =
+    full ? `Max ${MAX_STOPS} hållplatser per kiosk` : `Lägg till hållplats (${n}/${MAX_STOPS})`;
+}
+
 function addStop() {
+  if ((editCfg.stops || []).length >= MAX_STOPS) { toast(`Max ${MAX_STOPS} hållplatser per kiosk`, 'err'); return; }
   if (!editCfg.stops)     editCfg.stops     = [];
   if (!editCfg.stopNames) editCfg.stopNames = [];
   if (!editCfg.colors)    editCfg.colors    = [];
@@ -962,6 +1011,10 @@ async function handleLogoFile(file) {
   }
 
   logoPending = { data: finalB64, type: finalType };
+  if (finalType !== 'svg' && window._logoOpaque) {
+    document.getElementById('cfg-brandcolor').checked = true;
+    toast('Loggan har egen bakgrund – originalfärger aktiverat', 'ok');
+  }
 
   // Show preview from local data
   const previewUrl = `data:image/${finalType === 'jpg' ? 'jpeg' : finalType};base64,${finalB64}`;
@@ -983,6 +1036,11 @@ async function normaliseRasterLogo(b64, type) {
       canvas.width = w; canvas.height = h;
       const ctx = canvas.getContext('2d');
       ctx.drawImage(img, 0, 0, w, h);
+      // Har loggan ogenomskinliga hörn? Då har den en egen bakgrund och ska visas i originalfärger.
+      try {
+        const corners = [[0,0],[w-1,0],[0,h-1],[w-1,h-1]];
+        window._logoOpaque = corners.every(([x,y]) => ctx.getImageData(x,y,1,1).data[3] > 250);
+      } catch (e) { window._logoOpaque = false; }
       resolve(canvas.toDataURL('image/webp', 0.92).split(',')[1]);
     };
     img.src = `data:image/${type === 'jpg' ? 'jpeg' : type};base64,${b64}`;
@@ -990,18 +1048,35 @@ async function normaliseRasterLogo(b64, type) {
 }
 
 function showLogoPreview(src, isColor) {
-  const img = document.getElementById('logo-preview-img');
-  img.src = src;
-  img.className = 'logo-preview-img' + (isColor ? ' color' : '');
-  document.getElementById('logo-preview-name').textContent = editCfg.brandname || editSlug;
+  document.getElementById('logo-preview-img').src = src;
+  document.getElementById('cfg-brandcolor').checked = !!isColor;
   document.getElementById('logo-preview-wrap').classList.add('show');
+  updateLogoPreview();
 }
 
+// Håller logotyp- och profilförhandsvisningarna i fas med formuläret
 function updateLogoPreview() {
   const img = document.getElementById('logo-preview-img');
   const isColor = document.getElementById('cfg-brandcolor').checked;
   img.className = 'logo-preview-img' + (isColor ? ' color' : '');
+  const box = document.getElementById('logo-preview-bg');
+  box.style.background = document.getElementById('cfg-accent').value || '#1a2535';
+  box.classList.toggle('logo-only', document.getElementById('cfg-hidebrandtext').checked);
+  document.getElementById('logo-preview-name').textContent =
+    document.getElementById('cfg-brandname').value.trim() || editCfg.brandname || editSlug;
 }
+
+function updateThemePreviews() {
+  const grid = document.getElementById('theme-grid');
+  if (!grid) return;
+  const accent = document.getElementById('cfg-accent').value || '#1a2535';
+  const name = document.getElementById('cfg-brandname').value.trim() || editCfg.brandname || 'Din kiosk';
+  grid.querySelectorAll('.mk').forEach(m => m.style.setProperty('--mk-accent', accent));
+  grid.querySelectorAll('[data-mk-brand]').forEach(e => e.textContent = name);
+}
+document.addEventListener('input', e => {
+  if (e.target.id === 'cfg-accent' || e.target.id === 'cfg-brandname') { updateThemePreviews(); updateLogoPreview(); }
+});
 
 function removeLogo() {
   logoPending = null;
@@ -1083,6 +1158,7 @@ async function saveAll() {
       lon:        parseFloat(document.getElementById('cfg-lon').value)||18.0686,
       locationName: document.getElementById('cfg-location-search').value.trim() || editCfg.locationName || '',
       brandcolor: document.getElementById('cfg-brandcolor').checked,
+      hideBrandText: document.getElementById('cfg-hidebrandtext').checked,
       proxy:      '/api/proxy',
       kioskLat:   parseFloat(document.getElementById('cfg-kiosk-lat').value)||null,
       kioskLon:   parseFloat(document.getElementById('cfg-kiosk-lon').value)||null,
