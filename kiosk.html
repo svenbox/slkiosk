@@ -143,6 +143,7 @@ html,body{width:100%;height:100%;overflow:hidden;font-family:var(--font);backgro
 .dh-stop{color:white;font-size:clamp(1.3rem,2.4vw,2rem);font-weight:700;letter-spacing:0.02em;text-transform:uppercase;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .dh-sub{color:rgba(255,255,255,0.75);font-size:1rem;margin-top:4px;letter-spacing:0.02em;display:flex;align-items:center;gap:6px;}
 .dh-upd{font-size:0.65rem;color:rgba(255,255,255,0.4);flex-shrink:0;text-align:right;}
+.dh-upd.stale{color:#ffb454;font-weight:600;}
 
 /* ── COL HEADERS ── */
 .dep-col-hdr{display:grid;grid-template-columns:60px 1fr 100px 90px;gap:10px;padding:6px 20px;background:var(--mod-surface);border-bottom:1px solid var(--mod-border);flex-shrink:0;}
@@ -278,6 +279,35 @@ const API  = '/api';
 
 let CFG = {};
 
+// ── Auto-omladdning ───────────────────────────────────────
+// En skärm (t.ex. en Pi) laddar annars bara om vid omstart. Var 5:e minut jämförs
+// kioskens config och kiosk.html med vad som laddades vid start; vid ändring (eller
+// nattligen kl 04 efter >20 h uppe) laddas sidan om. Laddar ALDRIG om om servern
+// inte svarar, så en tillfällig nätstörning inte byter en fungerande tavla mot en felsida.
+const BOOT_TS = Date.now();
+let bootCfgText = '', bootPageTag = '';
+async function initAutoReload() {
+  try {
+    const rp = await fetch('/kiosk.html', { method: 'HEAD', cache: 'no-store' });
+    bootPageTag = rp.headers.get('etag') || rp.headers.get('last-modified') || '';
+  } catch(e) {}
+  setInterval(checkForUpdates, 5 * 60 * 1000);
+}
+async function checkForUpdates() {
+  try {
+    const [rc, rp] = await Promise.all([
+      fetch(`${API}/kiosk/${SLUG}/config`, { cache: 'no-store' }),
+      fetch('/kiosk.html', { method: 'HEAD', cache: 'no-store' }),
+    ]);
+    if (!rc.ok || !rp.ok) return;
+    const cfgText = await rc.text();
+    const tag = rp.headers.get('etag') || rp.headers.get('last-modified') || '';
+    const changed = cfgText !== bootCfgText || (tag && bootPageTag && tag !== bootPageTag);
+    const nightly = Date.now() - BOOT_TS > 20 * 3600 * 1000 && new Date().getHours() === 4;
+    if (changed || nightly) location.reload();
+  } catch(e) { /* nätfel — försök igen vid nästa kontroll */ }
+}
+
 // ── Bootstrap ─────────────────────────────────────────────
 async function boot() {
   if (!SLUG || SLUG === 'admin' || SLUG === 'kiosk') {
@@ -288,7 +318,8 @@ async function boot() {
     const r = await fetch(`${API}/kiosk/${SLUG}/config`);
     if (r.status === 404) { showError(`Kiosken "${SLUG}" finns inte.`); return; }
     if (!r.ok) throw new Error('HTTP ' + r.status);
-    CFG = await r.json();
+    bootCfgText = await r.text();
+    CFG = JSON.parse(bootCfgText);
   } catch(e) {
     showError('Kunde inte ladda kiosk-konfiguration: ' + e.message);
     return;
@@ -305,6 +336,7 @@ async function boot() {
   setInterval(() => CFG.stops.forEach((_,i) => setTimeout(() => refresh(i), i*900)), 30000);
   setInterval(fetchWeather, 600000);
   setInterval(fetchTicker, 300000);
+  initAutoReload();
 }
 
 function showError(msg) {
@@ -361,16 +393,27 @@ const nm=m=>{const u=(m||'BUS').toUpperCase();return['FERRY','SHIP','BOAT','WATE
 
 // ── Fetch deps ─────────────────────────────────────────────
 const CACHE={};
+const STALE_MAX_MS=10*60*1000;
 async function fetchDeps(id) {
   const k='deps_'+id, c=CACHE[k];
-  if(c&&Date.now()-c.ts<28000) return c.data;
-  const proxyBase = CFG.proxy || '/api/proxy';
+  if(c&&Date.now()-c.ts<28000) return c;
+  const proxyBase = API+'/proxy';
   const tlUrl = proxyBase+'?url='+encodeURIComponent(`https://realtime-api.trafiklab.se/v1/departures/${id}`);
   const slUrl = proxyBase+'?url='+encodeURIComponent(`https://transport.integration.sl.se/v1/sites/${id}/departures`);
   const map_tl=d=>(d.departures||[]).map(x=>({line:x.route?.designation||x.route?.name||'?',dest:x.route?.direction||x.destination||'–',mode:nm(x.route?.transport_mode),scheduled:x.scheduled,realtime:x.realtime,canceled:!!x.canceled,platform:x.stop_point?.designation||''}));
   const map_sl=d=>(d.departures||[]).map(x=>({line:x.line?.designation||x.line?.name||'?',dest:x.destination||x.direction||'–',mode:nm(x.line?.transport_mode),scheduled:x.scheduled||x.time_tabled_date_time,realtime:x.expected||x.realtime||x.estimated_date_time,canceled:x.state==='CANCELLED',platform:x.stop_point?.designation||''}));
-  try{const r=await fetch(tlUrl);if(r.status===429)throw new Error('QUOTA');if(!r.ok)throw new Error('TL '+r.status);const data=map_tl(await r.json());CACHE[k]={ts:Date.now(),data};return data;}catch(e){if(e.message!=='QUOTA')console.warn('TL:',e.message);}
-  const r=await fetch(slUrl);if(!r.ok)throw new Error('SL '+r.status);const data=map_sl(await r.json());CACHE[k]={ts:Date.now(),data};return data;
+  try{
+    // Trafiklab kräver 9-siffrigt rikshållplats-ID. SL:s korta site-ID (t.ex. 9140) ger alltid 404 där,
+    // så de går direkt mot SL istället för att slösa ett anrop per hållplats och uppdatering.
+    if(/^\d{9}$/.test(String(id))){
+      try{const r=await fetch(tlUrl);if(r.status===429)throw new Error('QUOTA');if(!r.ok)throw new Error('TL '+r.status);const data=map_tl(await r.json());CACHE[k]={ts:Date.now(),data};return CACHE[k];}catch(e){if(e.message!=='QUOTA')console.warn('TL:',e.message);}
+    }
+    const r=await fetch(slUrl);if(!r.ok)throw new Error('SL '+r.status);const data=map_sl(await r.json());CACHE[k]={ts:Date.now(),data};return CACHE[k];
+  }catch(e){
+    // Inget nät / uppströms nere: visa senaste kända avgångar (max 10 min gamla) markerade som inaktuella.
+    if(c&&Date.now()-c.ts<STALE_MAX_MS) return {data:c.data,ts:c.ts,stale:true};
+    throw e;
+  }
 }
 
 // ── Walk time (haversine) ──────────────────────────────────
@@ -428,7 +471,7 @@ async function refresh(i) {
   const id=CFG.stops[i], dl=document.getElementById('dl-'+i);
   if(!dl) return;
   try{
-    const deps=await fetchDeps(id);
+    const res=await fetchDeps(id), deps=res.data;
     const forcedIcon=CFG.icons[i]||null;
     if(!forcedIcon){const mc={};deps.forEach(d=>{mc[d.mode]=(mc[d.mode]||0)+1;});const dom=Object.keys(mc).sort((a,b)=>mc[b]-mc[a])[0]||'BUS';const ie=document.getElementById('dhi-'+i);if(ie)ie.innerHTML=modeIcon(dom,48);}
     // Subtitle: walk time instead of transport mode
@@ -443,7 +486,7 @@ async function refresh(i) {
         se.textContent='';
       }
     }
-    const ue=document.getElementById('dhu-'+i);if(ue)ue.textContent='Uppdaterad '+new Date().toTimeString().slice(0,5);
+    const ue=document.getElementById('dhu-'+i);if(ue){ue.textContent=(res.stale?'Ingen uppdatering sedan ':'Uppdaterad ')+new Date(res.ts).toTimeString().slice(0,5);ue.classList.toggle('stale',!!res.stale);}
     const lh=dl.offsetHeight||400,rh=Math.max(56,Math.min(88,lh/6));
     const max=CFG.rows||Math.min(5,Math.max(3,Math.floor(lh/rh)));
     const now=new Date();

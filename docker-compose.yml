@@ -7,6 +7,12 @@ services:
     restart: unless-stopped
     ports:
       - "8088:80"
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1/admin.html"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     networks:
       - slkiosk-net
       - mediastack
@@ -19,10 +25,16 @@ services:
     restart: unless-stopped
     environment:
       - TL_API_KEY=${TL_API_KEY}
-      - ADMIN_PW=${ADMIN_PW:-kiosk2024}
+      - ADMIN_PW=${ADMIN_PW:?ADMIN_PW måste sättas i .env}
       - DATA_DIR=/data/kiosks
     volumes:
       - slkiosk-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3000/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     networks:
       - slkiosk-net
 

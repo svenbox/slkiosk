@@ -1,29 +1,73 @@
 // proxy.js — slkiosk proxy + kiosk API
 // Env: TL_API_KEY, ADMIN_PW, DATA_DIR
 
-const http  = require('http');
-const https = require('https');
-const url   = require('url');
-const fs    = require('fs');
-const path  = require('path');
+const http   = require('http');
+const crypto = require('crypto');
+const fs     = require('fs');
+const path   = require('path');
 
 const PORT     = parseInt(process.env.PORT || '3000');
 const TL_KEY   = process.env.TL_API_KEY || '';
-const ADMIN_PW = process.env.ADMIN_PW   || 'kiosk2024';
+const ADMIN_PW = process.env.ADMIN_PW   || '';
 const DATA_DIR = process.env.DATA_DIR   || '/data/kiosks';
 
-if (!TL_KEY)   console.warn('⚠️  TL_API_KEY saknas');
-if (ADMIN_PW === 'kiosk2024') console.warn('⚠️  Standardlösenord används — byt ADMIN_PW i .env');
+if (!TL_KEY) console.warn('⚠️  TL_API_KEY saknas');
+if (!ADMIN_PW) {
+  console.error('❌ ADMIN_PW saknas — sätt det i .env. Startar inte utan adminlösenord.');
+  process.exit(1);
+}
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
 // ── Helpers ────────────────────────────────────────────────
-const ALLOWED_TL = ['realtime-api.trafiklab.se', 'transport.integration.sl.se', 'journeyplanner.integration.sl.se'];
-
-function json(res, status, data) {
+function json(res, status, data, extraHeaders = {}) {
   const body = JSON.stringify(data, null, 2);
-  res.writeHead(status, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+  res.writeHead(status, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', ...extraHeaders });
   res.end(body);
+}
+
+// Klientens IP. Cloudflare skriver över CF-Connecting-IP (kan inte spoofas via
+// tunneln); faller tillbaka på X-Real-IP / socketen vid direktåtkomst på LAN.
+function clientIp(req) {
+  return String(req.headers['cf-connecting-ip'] || req.headers['x-real-ip'] || req.socket.remoteAddress || 'okand')
+    .split(',')[0].trim();
+}
+
+// Enkel fönsterbaserad begränsare: max `limit` händelser per `windowMs` och nyckel.
+function makeLimiter(limit, windowMs) {
+  const hits = new Map(); // key -> [timestamps]
+  const prune = (arr, now) => { while (arr.length && now - arr[0] > windowMs) arr.shift(); return arr; };
+  setInterval(() => {
+    const now = Date.now();
+    for (const [k, arr] of hits) if (!prune(arr, now).length) hits.delete(k);
+  }, windowMs).unref();
+  return {
+    // Räknar upp och returnerar true om gränsen INTE är passerad.
+    take(key) {
+      const now = Date.now();
+      const arr = prune(hits.get(key) || [], now);
+      hits.set(key, arr);
+      if (arr.length >= limit) return false;
+      arr.push(now);
+      return true;
+    },
+    // Utan att räkna upp — används för att se om någon redan är spärrad.
+    blocked(key) {
+      const now = Date.now();
+      const arr = prune(hits.get(key) || [], now);
+      return arr.length >= limit;
+    },
+  };
+}
+
+const proxyLimiter    = makeLimiter(120, 60_000);   // per IP: anrop mot /proxy per minut
+const upstreamLimiter = makeLimiter(240, 60_000);   // globalt: riktiga anrop mot Trafiklab/SL per minut
+const authFailLimiter = makeLimiter(10, 15 * 60_000); // per IP: felaktiga lösenord per 15 min
+
+// Jämför lösenord i konstant tid (hashar först så längden inte läcker).
+const sha = s => crypto.createHash('sha256').update(String(s)).digest();
+function pwMatches(candidate) {
+  return crypto.timingSafeEqual(sha(candidate), sha(ADMIN_PW));
 }
 
 function readJSON(file, fallback = null) {
@@ -42,19 +86,39 @@ function slugOk(slug) {
   return /^[a-z0-9_-]{1,60}$/.test(slug);
 }
 
-function authOk(req) {
-  return req.headers['x-admin-password'] === ADMIN_PW;
+// Kontrollerar admin-lösenordet. Skriver själv svaret (401/429) och returnerar
+// false om anropet ska avbrytas. Felaktiga försök räknas per IP.
+function requireAuth(req, res) {
+  const ip = clientIp(req);
+  if (authFailLimiter.blocked(ip)) {
+    json(res, 429, { error: 'För många felaktiga försök — vänta en stund' }, { 'Retry-After': '900' });
+    return false;
+  }
+  const given = req.headers['x-admin-password'];
+  if (typeof given === 'string' && pwMatches(given)) return true;
+  authFailLimiter.take(ip);
+  json(res, 401, { error: 'Ej autentiserad' });
+  return false;
 }
 
 function readBody(req, maxBytes = 2_000_000) {
   return new Promise((resolve, reject) => {
-    let buf = Buffer.alloc(0);
+    const chunks = [];
+    let size = 0;
+    let done = false;
     req.on('data', chunk => {
-      buf = Buffer.concat([buf, chunk]);
-      if (buf.length > maxBytes) reject(new Error('Too large'));
+      if (done) return;
+      size += chunk.length;
+      if (size > maxBytes) {
+        done = true;
+        reject(new Error('Too large'));
+        req.destroy(); // sluta ta emot data
+        return;
+      }
+      chunks.push(chunk);
     });
-    req.on('end', () => resolve(buf));
-    req.on('error', reject);
+    req.on('end', () => { if (!done) { done = true; resolve(Buffer.concat(chunks)); } });
+    req.on('error', e => { if (!done) { done = true; reject(e); } });
   });
 }
 
@@ -86,7 +150,7 @@ function defaultConfig(slug) {
     icons:       [],
     lat:         59.3293,
     lon:         18.0686,
-    proxy:       'https://sltavla.soxbox.uk/api/proxy',
+    proxy:       '/api/proxy',
   };
 }
 
@@ -122,6 +186,93 @@ function normaliseSVG(svgText) {
   return s;
 }
 
+// ── Trafiklab/SL-proxy ─────────────────────────────────────
+// Bara dessa uppströms-anrop släpps igenom (exakt värd + sökväg, övriga
+// parametrar slängs). Nyckeln till Trafiklab läggs på här, så utan strikta
+// regler och cache skulle vem som helst kunna förbruka kvoten.
+// ttl   = hur länge ett lyckat svar återanvänds
+// stale = hur länge ett gammalt lyckat svar får visas om uppströms felar
+const PROXY_ROUTES = [
+  { host: 'realtime-api.trafiklab.se',   re: /^\/v1\/departures\/\d{9}$/,          ttl: 20_000,        stale: 10 * 60_000,        tlKey: true },
+  { host: 'transport.integration.sl.se', re: /^\/v1\/sites\/\d{1,9}\/departures$/, ttl: 20_000,        stale: 10 * 60_000 },
+  { host: 'transport.integration.sl.se', re: /^\/v1\/sites$/,                      ttl: 24 * 3600_000, stale: 7 * 24 * 3600_000, query: 'expand=false' },
+];
+const proxyCache    = new Map(); // cacheKey -> { good, bad }
+const proxyInflight = new Map(); // cacheKey -> Promise (samma anrop delas)
+const PROXY_CACHE_MAX = 500;
+
+async function fetchUpstream(route, upstreamUrl) {
+  if (!upstreamLimiter.take('global')) {
+    console.warn('[proxy] global uppströmsgräns nådd — nekar anrop');
+    return { status: 429, type: 'application/json', body: Buffer.from(JSON.stringify({ error: 'Intern gräns nådd, försök igen om en stund' })), ts: Date.now() };
+  }
+  const r = await fetch(upstreamUrl, {
+    headers: { 'Accept': 'application/json', 'User-Agent': 'slkiosk-proxy/2.1' },
+    signal: AbortSignal.timeout(8000),
+    redirect: 'error',
+  });
+  const body = Buffer.from(await r.arrayBuffer());
+  return { status: r.status, type: r.headers.get('content-type') || 'application/json', body, ts: Date.now() };
+}
+
+function sendProxied(res, entry, cacheState) {
+  res.writeHead(entry.status, {
+    'Content-Type': entry.type,
+    'Access-Control-Allow-Origin': '*',
+    'Cache-Control': 'no-cache',
+    'X-Cache': cacheState,
+  });
+  res.end(entry.body);
+}
+
+async function handleProxy(req, res, parsed) {
+  if (req.method !== 'GET') return json(res, 405, { error: 'Endast GET' });
+  if (!proxyLimiter.take(clientIp(req)))
+    return json(res, 429, { error: 'För många anrop' }, { 'Retry-After': '60' });
+
+  let target;
+  try { target = new URL(parsed.searchParams.get('url') || ''); }
+  catch(e) { return json(res, 400, { error: 'Ogiltig URL' }); }
+
+  const route = target.protocol === 'https:' && PROXY_ROUTES.find(r => r.host === target.hostname && r.re.test(target.pathname));
+  if (!route) return json(res, 403, { error: 'Anropet är inte tillåtet' });
+  if (route.tlKey && !TL_KEY) return json(res, 503, { error: 'TL_API_KEY saknas på servern' });
+
+  const upstreamUrl = new URL(`https://${route.host}${target.pathname}`);
+  if (route.query) upstreamUrl.search = route.query;
+  const cacheKey = upstreamUrl.host + upstreamUrl.pathname + upstreamUrl.search; // utan nyckeln
+  if (route.tlKey) upstreamUrl.searchParams.set('key', TL_KEY);
+
+  const now = Date.now();
+  const entry = proxyCache.get(cacheKey) || {};
+  const staleOk = e => e.good && now - e.good.ts < route.stale;
+
+  if (entry.good && now - entry.good.ts < route.ttl) return sendProxied(res, entry.good, 'HIT');
+  // Nyligen fel? Hamra inte uppströms — visa gammalt svar om det finns.
+  if (entry.bad && now - entry.bad.ts < 5000)
+    return staleOk(entry) ? sendProxied(res, entry.good, 'STALE') : sendProxied(res, entry.bad, 'ERR');
+
+  let p = proxyInflight.get(cacheKey);
+  if (!p) {
+    p = fetchUpstream(route, upstreamUrl).finally(() => proxyInflight.delete(cacheKey));
+    proxyInflight.set(cacheKey, p);
+  }
+  let result;
+  try { result = await p; }
+  catch(e) {
+    result = { status: 502, type: 'application/json', body: Buffer.from(JSON.stringify({ error: 'Uppströms ej nåbar: ' + e.message })), ts: Date.now() };
+  }
+
+  if (result.status === 200) {
+    proxyCache.set(cacheKey, { good: result, bad: null });
+    if (proxyCache.size > PROXY_CACHE_MAX) proxyCache.delete(proxyCache.keys().next().value);
+    return sendProxied(res, result, 'MISS');
+  }
+  console.warn(`[proxy] ${route.host}${target.pathname} ← ${result.status}`);
+  proxyCache.set(cacheKey, { good: entry.good || null, bad: result });
+  return staleOk(entry) ? sendProxied(res, entry.good, 'STALE') : sendProxied(res, result, 'ERR');
+}
+
 // ── Server ─────────────────────────────────────────────────
 const server = http.createServer(async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -129,18 +280,29 @@ const server = http.createServer(async (req, res) => {
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Admin-Password');
   if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return; }
 
-  const parsed  = url.parse(req.url, true);
+  let parsed;
+  try { parsed = new URL(req.url, 'http://localhost'); }
+  catch(e) { return json(res, 400, { error: 'Ogiltig URL' }); }
   const parts   = parsed.pathname.replace(/^\//, '').split('/');
   const method  = req.method;
 
-  // ── GET /api/kiosks ──────────────────────────────────────
+  // ── GET /healthz — för Docker healthcheck (ingen data) ──
+  if (method === 'GET' && parts[0] === 'healthz') {
+    return json(res, 200, { ok: true });
+  }
+
+  // ── GET /api/proxy?url=... — Trafiklab/SL via cache + gränser ──
+  if (parts[0] === 'proxy' && !parts[1]) return handleProxy(req, res, parsed);
+
+  // ── GET /api/kiosks — bara för admin (listar kundernas kiosker) ──
   if (method === 'GET' && parts[0] === 'kiosks' && !parts[1]) {
+    if (!requireAuth(req, res)) return;
     return json(res, 200, listKiosks());
   }
 
   // ── POST /api/kiosk — create new ────────────────────────
   if (method === 'POST' && parts[0] === 'kiosk' && !parts[1]) {
-    if (!authOk(req)) return json(res, 401, { error: 'Ej autentiserad' });
+    if (!requireAuth(req, res)) return;
     try {
       const body = JSON.parse(await readBody(req));
       const slug = (body.slug || '').toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_-]/g, '');
@@ -180,7 +342,7 @@ const server = http.createServer(async (req, res) => {
 
     // PUT config
     if (method === 'PUT' && sub === 'config') {
-      if (!authOk(req)) return json(res, 401, { error: 'Ej autentiserad' });
+      if (!requireAuth(req, res)) return;
       try {
         const body = JSON.parse(await readBody(req));
         if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
@@ -193,7 +355,7 @@ const server = http.createServer(async (req, res) => {
 
     // PUT info
     if (method === 'PUT' && sub === 'info') {
-      if (!authOk(req)) return json(res, 401, { error: 'Ej autentiserad' });
+      if (!requireAuth(req, res)) return;
       try {
         const body = JSON.parse(await readBody(req));
         if (!Array.isArray(body)) throw new Error('Måste vara array');
@@ -210,7 +372,7 @@ const server = http.createServer(async (req, res) => {
 
     // POST logo — base64 encoded SVG or PNG
     if (method === 'POST' && sub === 'logo') {
-      if (!authOk(req)) return json(res, 401, { error: 'Ej autentiserad' });
+      if (!requireAuth(req, res)) return;
       try {
         const body = JSON.parse(await readBody(req));
         const { data, type } = body; // type: 'svg' | 'png' | 'webp'
@@ -266,42 +428,12 @@ const server = http.createServer(async (req, res) => {
 
     // DELETE kiosk
     if (method === 'DELETE' && !sub) {
-      if (!authOk(req)) return json(res, 401, { error: 'Ej autentiserad' });
+      if (!requireAuth(req, res)) return;
       if (!fs.existsSync(dir)) return json(res, 404, { error: 'Kiosk finns inte' });
       fs.rmSync(dir, { recursive: true, force: true });
       console.log(`[api] Kiosk borttagen: ${slug}`);
       return json(res, 200, { ok: true });
     }
-  }
-
-  // ── Trafiklab proxy (?url=...) ───────────────────────────
-  if (parsed.query.url) {
-    let targetUrl;
-    try { targetUrl = new URL(parsed.query.url); }
-    catch(e) { return json(res, 400, { error: 'Ogiltig URL' }); }
-
-    if (!ALLOWED_TL.includes(targetUrl.hostname))
-      return json(res, 403, { error: 'Host ej tillåten: ' + targetUrl.hostname });
-
-    if (targetUrl.hostname === 'realtime-api.trafiklab.se')
-      targetUrl.searchParams.set('key', TL_KEY);
-
-    const opts = {
-      hostname: targetUrl.hostname,
-      path: targetUrl.pathname + targetUrl.search,
-      method: 'GET',
-      headers: { 'Accept': 'application/json', 'User-Agent': 'slkiosk-proxy/2.0' }
-    };
-    const proxyReq = https.request(opts, proxyRes => {
-      res.writeHead(proxyRes.statusCode, {
-        'Content-Type': proxyRes.headers['content-type'] || 'application/json',
-        'Access-Control-Allow-Origin': '*',
-      });
-      proxyRes.pipe(res);
-    });
-    proxyReq.on('error', e => json(res, 502, { error: e.message }));
-    proxyReq.end();
-    return;
   }
 
   json(res, 404, { error: 'Not found' });
@@ -310,5 +442,5 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, () => {
   console.log(`✅ slkiosk proxy+api på port ${PORT}`);
   console.log(`   DATA_DIR: ${DATA_DIR}`);
-  console.log(`   ADMIN_PW: ${ADMIN_PW !== 'kiosk2024' ? '*** (anpassat)' : 'kiosk2024 (standard — byt!)'}`);
+  console.log('   ADMIN_PW: *** (satt)');
 });

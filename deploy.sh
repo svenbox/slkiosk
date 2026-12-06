@@ -8,7 +8,7 @@ cd "$REPO_DIR"
 git pull
 
 echo "🔨 Bygger och startar om container..."
-docker compose build --no-cache && docker compose up -d
+docker compose up -d --build   # (kör "docker compose build --no-cache" först om basimagerna ska hämtas om)
 
 echo "✅ Klart!"
 docker compose ps
