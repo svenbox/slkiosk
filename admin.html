@@ -339,6 +339,9 @@ button.mode-chip.off { background:#c3c8d0;color:#5b6470;text-decoration:line-thr
 @keyframes prev-scroll{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
 
 /* ── DANGER ZONE ── */
+body[data-role=kiosk] .master-only{display:none !important;}
+.keybox{background:var(--surface2,#f3f5f8);border:1px solid var(--border,#d8dde6);border-radius:10px;padding:12px 14px;margin-top:10px;}
+.keybox code{display:block;word-break:break-all;font-size:0.82rem;margin:6px 0 10px;user-select:all;}
 .danger-zone{background:#fff8f8;border:1px solid #ffd0d0;border-radius:10px;padding:16px 20px;margin-top:32px;}
 @media(prefers-color-scheme:dark){.danger-zone{background:#2a1515;border-color:#5a2020;}}
 .danger-title{font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--red);margin-bottom:8px;}
@@ -379,6 +382,7 @@ button.mode-chip.off { background:#c3c8d0;color:#5b6470;text-decoration:line-thr
   <span class="tb-sub">Admin</span>
   <div class="tb-spacer"></div>
   <div class="tb-status" id="tb-status">Inte inloggad</div>
+  <button class="btn-secondary" id="tb-logout" style="display:none;margin-left:10px;padding:4px 12px;font-size:0.72rem" onclick="logout()">Logga ut</button>
 </div>
 
 <!-- LOCK -->
@@ -388,10 +392,10 @@ button.mode-chip.off { background:#c3c8d0;color:#5b6470;text-decoration:line-thr
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#005b99" stroke-width="2" stroke-linecap="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
     </div>
     <div class="lock-title">Admin</div>
-    <div class="lock-sub">Logga in för att hantera kiosker</div>
-    <label class="form-label" style="margin-bottom:6px">Lösenord</label>
-    <input class="form-input" type="password" id="pw" placeholder="Ange lösenord" style="margin-bottom:14px">
-    <div style="font-size:0.78rem;color:var(--red);margin-bottom:12px;display:none" id="pw-err">Fel lösenord — försök igen</div>
+    <div class="lock-sub">Logga in för att hantera din kiosk</div>
+    <label class="form-label" style="margin-bottom:6px">Lösenord eller kundnyckel</label>
+    <input class="form-input" type="password" id="pw" placeholder="Ange lösenord eller nyckel" autocomplete="current-password" style="margin-bottom:14px">
+    <div style="font-size:0.78rem;color:var(--red);margin-bottom:12px;display:none" id="pw-err">Fel lösenord eller nyckel — försök igen</div>
     <button class="btn-primary" style="width:100%" onclick="login()">Logga in</button>
   </div>
 </div>
@@ -411,7 +415,7 @@ button.mode-chip.off { background:#c3c8d0;color:#5b6470;text-decoration:line-thr
   <!-- VIEW: EDIT KIOSK -->
   <div class="view" id="view-edit">
     <div class="edit-topbar">
-      <button class="btn-secondary" style="padding:5px 12px;font-size:0.78rem" onclick="showList()">← Tillbaka</button>
+      <button class="btn-secondary master-only" style="padding:5px 12px;font-size:0.78rem" onclick="showList()">← Tillbaka</button>
       <span class="edit-topbar-title" id="edit-topbar-title">Redigerar kiosk</span>
       <a id="edit-preview-link" href="#" target="_blank" class="btn-secondary" style="padding:5px 12px;font-size:0.78rem;text-decoration:none">↗ Öppna kiosk</a>
     </div>
@@ -692,7 +696,21 @@ button.mode-chip.off { background:#c3c8d0;color:#5b6470;text-decoration:line-thr
       </div>
 
       <!-- DANGER ZONE -->
-      <div class="danger-zone">
+      <!-- KUNDÅTKOMST (bara huvudadmin) -->
+      <div class="master-only" id="access-box" style="margin-top:32px;border:1px solid var(--border,#d8dde6);border-radius:10px;padding:16px 20px">
+        <div style="font-weight:700;margin-bottom:4px">Kundåtkomst</div>
+        <div style="font-size:0.82rem;opacity:.75;margin-bottom:10px">Ge kunden en egen nyckel som bara fungerar för den här kiosken. Kunden loggar in på samma adminsida och ser inga andra kiosker. En ny nyckel ersätter den gamla.</div>
+        <div id="access-status" style="font-size:0.82rem;margin-bottom:10px"></div>
+        <button class="btn-secondary" onclick="makeKey()" id="btn-makekey">Skapa kundnyckel</button>
+        <button class="btn-secondary" onclick="revokeKey()" id="btn-revokekey" style="display:none;margin-left:8px">Spärra åtkomst</button>
+        <div class="keybox" id="keybox" style="display:none">
+          <div style="font-size:0.78rem;font-weight:600">Kundens nyckel — visas bara nu, spara den på ett säkert ställe</div>
+          <code id="keybox-val"></code>
+          <button class="btn-secondary" style="padding:5px 12px;font-size:0.78rem" onclick="copyKey()">Kopiera</button>
+        </div>
+      </div>
+
+      <div class="danger-zone master-only">
         <div class="danger-title">Farlig zon</div>
         <div class="danger-desc">Ta bort kiosken permanent. Alla inställningar och infobands-meddelanden raderas. Åtgärden kan inte ångras.</div>
         <button class="btn-danger" onclick="deleteKiosk()">Ta bort kiosk</button>
@@ -747,21 +765,39 @@ let logoPending = null; // { data, type, ext } — not yet uploaded
 let dragInfoSrc = null;
 
 // ── AUTH ───────────────────────────────────────────────────
+// Två roller: "master" (huvudlösenord, alla kiosker) och "kiosk" (kundnyckel, bara
+// den egna kiosken). Servern avgör — gränssnittet döljer bara det som inte får användas.
+let ROLE = '', OWN_SLUG = '';
 function login() {
   const pw = document.getElementById('pw').value.trim();
   if (!pw) return;
   PW = pw;
-  sessionStorage.setItem('kiosk_admin_pw', pw);
   showApp();
 }
 document.getElementById('pw').addEventListener('keydown', e => { if(e.key==='Enter') login(); });
 
-function showApp() {
+async function showApp() {
+  let r;
+  try { r = await fetch(`${API}/whoami`, { headers: { 'X-Admin-Password': PW } }); }
+  catch(e) { return backToLock('Kunde inte nå servern'); }
+  if (r.status === 401) return backToLock('Fel lösenord eller nyckel — försök igen');
+  if (r.status === 429) return backToLock('För många felaktiga försök — vänta en stund');
+  if (!r.ok) return backToLock('Inloggningen misslyckades (HTTP ' + r.status + ')');
+  const who = await r.json();
+  ROLE = who.role; OWN_SLUG = who.slug || '';
+  sessionStorage.setItem('kiosk_admin_pw', PW);
+  document.body.dataset.role = ROLE;
   document.getElementById('lock').style.display = 'none';
   document.getElementById('app').classList.add('show');
-  document.getElementById('tb-status').textContent = 'Inloggad';
+  document.getElementById('tb-status').textContent = ROLE === 'master' ? 'Inloggad (admin)' : 'Inloggad';
   document.getElementById('tb-status').classList.add('ok');
-  loadKiosks();
+  document.getElementById('tb-logout').style.display = '';
+  if (ROLE === 'kiosk') openEdit(OWN_SLUG); else loadKiosks();
+}
+
+function logout() {
+  sessionStorage.removeItem('kiosk_admin_pw');
+  location.reload();
 }
 
 const savedPw = sessionStorage.getItem('kiosk_admin_pw');
@@ -771,7 +807,11 @@ if (savedPw) { PW = savedPw; showApp(); }
 // Tillbaka till inloggningen (fel lösenord / spärrad). Kioskerna listas nu bara för admin.
 function backToLock(msg) {
   sessionStorage.removeItem('kiosk_admin_pw');
-  PW = '';
+  PW = ''; ROLE = ''; OWN_SLUG = '';
+  delete document.body.dataset.role;
+  document.getElementById('tb-logout').style.display = 'none';
+  document.getElementById('tb-status').textContent = 'Inte inloggad';
+  document.getElementById('tb-status').classList.remove('ok');
   document.getElementById('app').classList.remove('show');
   document.getElementById('lock').style.display = '';
   const err = document.getElementById('pw-err');
@@ -807,14 +847,14 @@ function renderKiosks(kiosks) {
         <div class="kiosk-url">slkiosk.soxbox.uk/${k.slug}</div>
       </div>
       <div class="kiosk-footer">
-        <span class="kiosk-footer-label">Klicka för att redigera</span>
+        <span class="kiosk-footer-label">Klicka för att redigera${k.hasKey ? ' · 🔑 kundnyckel' : ''}</span>
         <button class="btn-open-kiosk" onclick="event.stopPropagation();window.open('/${k.slug}','_blank')">Öppna ↗</button>
       </div>
     </div>`;
   }).join('');
 
   grid.innerHTML += `
-    <div class="add-card" onclick="openNewModal()">
+    <div class="add-card master-only" onclick="openNewModal()">
       <div class="add-card-icon">
         <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
       </div>
@@ -824,6 +864,7 @@ function renderKiosks(kiosks) {
 
 // ── VIEWS ──────────────────────────────────────────────────
 function showList() {
+  if (ROLE === 'kiosk') return openEdit(OWN_SLUG); // kunder har ingen lista — "Avbryt" laddar om sparade värden
   document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
   document.getElementById('view-list').classList.add('active');
   loadKiosks();
@@ -892,6 +933,8 @@ async function openEdit(slug) {
   document.getElementById('edit-preview-link').href = '/' + slug;
   document.getElementById('edit-kiosk-url').textContent = kioskUrl;
   document.getElementById('edit-kiosk-open').href = '/' + slug;
+
+  if (ROLE === 'master') refreshAccess(slug);
 
   // Kiosk position
   document.getElementById('cfg-kiosk-lat').value = editCfg.kioskLat || '';
@@ -1503,9 +1546,41 @@ async function apiFetch(method, path, body) {
     body: body ? JSON.stringify(body) : undefined,
   });
   if (r.status === 401) throw new Error('401 Ej autentiserad');
+  if (r.status === 403) throw new Error('Du har inte behörighet till den här åtgärden');
   const data = await r.json();
   if (!r.ok) throw new Error(data.error || 'HTTP ' + r.status);
   return data;
+}
+
+// ── KUNDNYCKEL (bara huvudadmin) ───────────────────────────
+async function refreshAccess(slug) {
+  document.getElementById('keybox').style.display = 'none';
+  const list = await apiFetch('GET', '/kiosks').catch(() => []);
+  const k = list.find(x => x.slug === slug);
+  const has = !!(k && k.hasKey);
+  document.getElementById('access-status').textContent = has ? '🔑 Kunden har en nyckel.' : 'Ingen kundnyckel skapad — bara du kommer åt kiosken.';
+  document.getElementById('btn-makekey').textContent = has ? 'Skapa ny nyckel (ersätter den gamla)' : 'Skapa kundnyckel';
+  document.getElementById('btn-revokekey').style.display = has ? '' : 'none';
+}
+async function makeKey() {
+  if (document.getElementById('btn-revokekey').style.display !== 'none' &&
+      !confirm('Den gamla nyckeln slutar fungera direkt. Skapa en ny?')) return;
+  try {
+    const r = await apiFetch('POST', `/kiosk/${editSlug}/key`);
+    document.getElementById('keybox-val').textContent = r.key;
+    document.getElementById('keybox').style.display = '';
+    document.getElementById('access-status').textContent = '🔑 Kunden har en nyckel.';
+    document.getElementById('btn-revokekey').style.display = '';
+    document.getElementById('btn-makekey').textContent = 'Skapa ny nyckel (ersätter den gamla)';
+  } catch(e) { toast(e.message, 'err'); }
+}
+async function revokeKey() {
+  if (!confirm('Spärra kundens åtkomst? Nyckeln slutar fungera direkt.')) return;
+  try { await apiFetch('DELETE', `/kiosk/${editSlug}/key`); toast('Åtkomst spärrad', 'ok'); refreshAccess(editSlug); }
+  catch(e) { toast(e.message, 'err'); }
+}
+function copyKey() {
+  navigator.clipboard.writeText(document.getElementById('keybox-val').textContent).then(() => toast('Nyckel kopierad!', 'ok'));
 }
 
 // ── NEW KIOSK ──────────────────────────────────────────────

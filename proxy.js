@@ -86,19 +86,50 @@ function slugOk(slug) {
   return /^[a-z0-9_-]{1,60}$/.test(slug);
 }
 
-// Kontrollerar admin-lösenordet. Skriver själv svaret (401/429) och returnerar
-// false om anropet ska avbrytas. Felaktiga försök räknas per IP.
-function requireAuth(req, res) {
+// ── Behörighet ─────────────────────────────────────────────
+// Två roller: "master" (ADMIN_PW, ser och gör allt) och "kiosk" (kundnyckel som
+// bara gäller en kiosk). Nyckeln har formen "<slug>.<slumptext>"; bara dess
+// SHA-256 sparas, i <slug>/auth.json (aldrig i config.json som läses publikt).
+const keyFile = slug => path.join(DATA_DIR, slug, 'auth.json');
+const keyHash = k => crypto.createHash('sha256').update(String(k)).digest('hex');
+
+function roleOf(given) {
+  if (typeof given !== 'string' || !given || given.length > 200) return null;
+  if (pwMatches(given)) return { role: 'master' };
+  const dot = given.indexOf('.');
+  if (dot < 1) return null;
+  const slug = given.slice(0, dot);
+  if (!slugOk(slug)) return null;
+  const auth = readJSON(keyFile(slug));
+  if (!auth || typeof auth.hash !== 'string' || auth.hash.length !== 64) return null;
+  const a = Buffer.from(auth.hash, 'hex'), b = Buffer.from(keyHash(given), 'hex');
+  if (a.length === b.length && crypto.timingSafeEqual(a, b)) return { role: 'kiosk', slug };
+  return null;
+}
+
+// Kontrollerar behörighet. Skriver själv svaret (401/403/429) och returnerar
+// false om anropet ska avbrytas, annars rollen. Felaktiga nycklar räknas per IP.
+//   opts.slug       — kioskens slug (en kundnyckel gäller bara sin egen)
+//   opts.masterOnly — kräver huvudlösenordet
+//   opts.anyRole    — vilken giltig roll som helst (whoami, egen lista)
+function requireAuth(req, res, opts = {}) {
   const ip = clientIp(req);
   if (authFailLimiter.blocked(ip)) {
     json(res, 429, { error: 'För många felaktiga försök — vänta en stund' }, { 'Retry-After': '900' });
     return false;
   }
-  const given = req.headers['x-admin-password'];
-  if (typeof given === 'string' && pwMatches(given)) return true;
-  authFailLimiter.take(ip);
-  json(res, 401, { error: 'Ej autentiserad' });
-  return false;
+  const r = roleOf(req.headers['x-admin-password']);
+  if (!r) {
+    authFailLimiter.take(ip);
+    json(res, 401, { error: 'Ej autentiserad' });
+    return false;
+  }
+  if (r.role === 'master') return r;
+  if (opts.masterOnly || (!opts.anyRole && opts.slug !== r.slug)) {
+    json(res, 403, { error: 'Saknar behörighet för den här åtgärden' });
+    return false;
+  }
+  return r;
 }
 
 function readBody(req, maxBytes = 2_000_000) {
@@ -125,10 +156,10 @@ function readBody(req, maxBytes = 2_000_000) {
 function listKiosks() {
   try {
     return fs.readdirSync(DATA_DIR)
-      .filter(d => fs.statSync(path.join(DATA_DIR, d)).isDirectory())
+      .filter(d => slugOk(d) && fs.statSync(path.join(DATA_DIR, d)).isDirectory())
       .map(slug => {
         const cfg = readJSON(path.join(DATA_DIR, slug, 'config.json'), {});
-        return { slug, brandname: cfg.brandname || slug, accent: cfg.accent || '#1a2535' };
+        return { slug, brandname: cfg.brandname || slug, accent: cfg.accent || '#1a2535', hasKey: fs.existsSync(keyFile(slug)) };
       });
   } catch(e) { return []; }
 }
@@ -399,14 +430,24 @@ const server = http.createServer(async (req, res) => {
   if (parts[0] === 'proxy' && !parts[1]) return handleProxy(req, res, parsed);
 
   // ── GET /api/kiosks — bara för admin (listar kundernas kiosker) ──
+  // Huvudnyckeln ser alla, en kundnyckel bara sin egen kiosk.
   if (method === 'GET' && parts[0] === 'kiosks' && !parts[1]) {
-    if (!requireAuth(req, res)) return;
-    return json(res, 200, listKiosks());
+    const who = requireAuth(req, res, { anyRole: true });
+    if (!who) return;
+    const all = listKiosks();
+    return json(res, 200, who.role === 'master' ? all : all.filter(k => k.slug === who.slug).map(({ hasKey, ...k }) => k));
+  }
+
+  // ── GET /api/whoami — vem är jag? (för inloggningen i admin) ──
+  if (method === 'GET' && parts[0] === 'whoami' && !parts[1]) {
+    const who = requireAuth(req, res, { anyRole: true });
+    if (!who) return;
+    return json(res, 200, who);
   }
 
   // ── POST /api/kiosk — create new ────────────────────────
   if (method === 'POST' && parts[0] === 'kiosk' && !parts[1]) {
-    if (!requireAuth(req, res)) return;
+    if (!requireAuth(req, res, { masterOnly: true })) return;
     try {
       const body = JSON.parse(await readBody(req));
       checkStops(body); checkHours(body);
@@ -447,9 +488,13 @@ const server = http.createServer(async (req, res) => {
 
     // PUT config
     if (method === 'PUT' && sub === 'config') {
-      if (!requireAuth(req, res)) return;
+      const who = requireAuth(req, res, { slug });
+      if (!who) return;
       try {
-        const body = JSON.parse(await readBody(req));
+        const body = JSON.parse(await readBody(req, who.role === 'master' ? 2_000_000 : 200_000));
+        if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('Måste vara ett objekt');
+        // Kunder får inte röra interna fält (logotypsfilen sätts bara via logo-uppladdningen)
+        if (who.role !== 'master') for (const k of ['slug', 'proxy', 'logoFile', 'logoExt']) delete body[k];
         if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
         checkStops(body); checkHours(body);
         const existing = readJSON(cfgFile, defaultConfig(slug));
@@ -461,7 +506,7 @@ const server = http.createServer(async (req, res) => {
 
     // PUT info
     if (method === 'PUT' && sub === 'info') {
-      if (!requireAuth(req, res)) return;
+      if (!requireAuth(req, res, { slug })) return;
       try {
         const body = JSON.parse(await readBody(req));
         if (!Array.isArray(body)) throw new Error('Måste vara array');
@@ -478,7 +523,7 @@ const server = http.createServer(async (req, res) => {
 
     // POST logo — base64 encoded SVG or PNG
     if (method === 'POST' && sub === 'logo') {
-      if (!requireAuth(req, res)) return;
+      if (!requireAuth(req, res, { slug })) return;
       try {
         const body = JSON.parse(await readBody(req));
         const { data, type } = body; // type: 'svg' | 'png' | 'webp'
@@ -523,7 +568,7 @@ const server = http.createServer(async (req, res) => {
     if (method === 'GET' && sub === 'logo') {
       const cfg = readJSON(cfgFile, {});
       const ext = cfg.logoExt;
-      if (!ext) return json(res, 404, { error: 'Ingen logotyp uppladdad' });
+      if (!ext || !['svg', 'png', 'webp', 'jpg'].includes(ext)) return json(res, 404, { error: 'Ingen logotyp uppladdad' });
       const logoFile = path.join(dir, `logo.${ext}`);
       if (!fs.existsSync(logoFile)) return json(res, 404, { error: 'Logofil saknas' });
       const mime = ext === 'svg' ? 'image/svg+xml' : ext === 'jpg' ? 'image/jpeg' : `image/${ext}`;
@@ -532,9 +577,27 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    // POST key — skapa/återställ kundnyckel (visas bara här, sparas som hash)
+    if (method === 'POST' && sub === 'key') {
+      if (!requireAuth(req, res, { masterOnly: true })) return;
+      if (!fs.existsSync(cfgFile)) return json(res, 404, { error: 'Kiosk finns inte' });
+      const key = `${slug}.${crypto.randomBytes(24).toString('base64url')}`;
+      writeJSON(keyFile(slug), { hash: keyHash(key), created: new Date().toISOString() });
+      console.log(`[api] Ny kundnyckel: ${slug}`);
+      return json(res, 200, { ok: true, key });
+    }
+
+    // DELETE key — spärra kundens åtkomst
+    if (method === 'DELETE' && sub === 'key') {
+      if (!requireAuth(req, res, { masterOnly: true })) return;
+      try { fs.unlinkSync(keyFile(slug)); } catch(e) {}
+      console.log(`[api] Kundnyckel borttagen: ${slug}`);
+      return json(res, 200, { ok: true });
+    }
+
     // DELETE kiosk
     if (method === 'DELETE' && !sub) {
-      if (!requireAuth(req, res)) return;
+      if (!requireAuth(req, res, { masterOnly: true })) return;
       if (!fs.existsSync(dir)) return json(res, 404, { error: 'Kiosk finns inte' });
       fs.rmSync(dir, { recursive: true, force: true });
       console.log(`[api] Kiosk borttagen: ${slug}`);

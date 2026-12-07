@@ -72,6 +72,17 @@ docker compose up -d
 
 Öppna `https://slkiosk.soxbox.uk/admin` och logga in med `ADMIN_PW`.
 
+### Kunder som sköter sin egen kiosk
+
+Två roller, som servern kontrollerar vid varje anrop:
+
+| Roll | Loggar in med | Får |
+|------|---------------|-----|
+| Admin | `ADMIN_PW` | Allt: alla kiosker, skapa/ta bort, hantera kundnycklar |
+| Kund | Kundnyckel `<slug>.<slumptext>` | Bara sin egen kiosk: redigera inställningar, logotyp och infoband |
+
+Skapa en nyckel under **Kundåtkomst** längst ner på kioskens sida (visas bara en gång; endast SHA-256-hashen sparas, i `auth.json` bredvid `config.json`). Skapar du en ny nyckel slutar den gamla fungera, och **Spärra åtkomst** tar bort den. Kunden loggar in på samma adminsida och hamnar direkt i sin kiosk, utan lista, skapa- eller ta bort-knappar. Kunder kan inte ändra `slug`, `proxy` eller logotypsfältet via config-anropet.
+
 ### Skapa en kiosk
 
 1. Klicka **Ny kiosk**
@@ -181,18 +192,21 @@ server {
 
 | Method | Path | Auth | Beskrivning |
 |--------|------|------|-------------|
-| GET | `/api/kiosks` | ✓ | Lista alla kiosker |
+| GET | `/api/whoami` | ✓ | Vilken roll nyckeln har (`master` eller `kiosk` + slug) |
+| GET | `/api/kiosks` | ✓ | Lista kiosker (kund: bara sin egen) |
 | GET | `/api/stop-index` | — | Alla SL-hållplatser med trafikslag (cache 24 h) |
-| POST | `/api/kiosk` | ✓ | Skapa ny kiosk |
+| POST | `/api/kiosk` | admin | Skapa ny kiosk |
 | GET | `/api/kiosk/:slug/config` | — | Hämta config |
-| PUT | `/api/kiosk/:slug/config` | ✓ | Spara config |
+| PUT | `/api/kiosk/:slug/config` | ✓ | Spara config (kund: bara egen kiosk) |
 | GET | `/api/kiosk/:slug/info` | — | Hämta ticker |
 | PUT | `/api/kiosk/:slug/info` | ✓ | Spara ticker |
 | POST | `/api/kiosk/:slug/logo` | ✓ | Ladda upp logo (base64 JSON) |
 | GET | `/api/kiosk/:slug/logo` | — | Hämta logo-fil |
-| DELETE | `/api/kiosk/:slug` | ✓ | Ta bort kiosk |
+| POST | `/api/kiosk/:slug/key` | admin | Skapa/återställ kundnyckel (returneras en gång) |
+| DELETE | `/api/kiosk/:slug/key` | admin | Spärra kundens åtkomst |
+| DELETE | `/api/kiosk/:slug` | admin | Ta bort kiosk |
 
-Auth = `X-Admin-Password`-header med `ADMIN_PW`.
+Auth = `X-Admin-Password`-header med `ADMIN_PW` (admin) eller en kundnyckel. ✓ = admin eller kundens egen kiosk, admin = bara `ADMIN_PW`. Fler än 10 felaktiga försök från samma IP spärras i 15 min.
 
 ## Relation till sltavla.soxbox.uk
 
