@@ -23,7 +23,7 @@
   --gap:18px; --radius:12px;
   --font:'SL Gothic Text 2',system-ui,sans-serif;
   --topbar-h:76px; --logo-extra:0px; --ticker-h:64px; --footer-h:200px;
-  --ticker-font:1.25rem; --dep-badge-w:72px; --dep-clock-w:150px; --dep-left-w:140px;
+  --ticker-font:1.25rem; --dep-badge-w:clamp(50px,12.5cqw,72px); --dep-clock-w:clamp(80px,23cqw,150px); --dep-left-w:clamp(62px,19cqw,140px);
   --dep-cols:var(--dep-badge-w) minmax(0,1fr) var(--dep-clock-w) var(--dep-left-w);
   --dep-header-pad:14px 20px 12px;
   --mod-shadow:0 4px 20px rgba(0,0,0,0.35);
@@ -48,7 +48,7 @@
 [data-theme="modern"] .module { backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); border:var(--module-border); }
 [data-theme="modern"] #ticker-row { backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); border:1px solid rgba(255,255,255,0.1); }
 [data-theme="modern"] #weather-mod { backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); border:1px solid rgba(255,255,255,0.1); }
-[data-theme="modern"] #qr-mod { backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); border:1px solid rgba(255,255,255,0.1); }
+[data-theme="modern"] #qr-mod, [data-theme="modern"] #hours-mod { backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); border:1px solid rgba(255,255,255,0.1); }
 [data-theme="modern"] .dep-row:nth-child(odd)  { background:rgba(255,255,255,0.03); }
 [data-theme="modern"] .dep-row:nth-child(even) { background:rgba(255,255,255,0.01); }
 [data-theme="modern"] .dep-col-hdr { background:rgba(255,255,255,0.04); }
@@ -72,8 +72,8 @@
 [data-theme="bold"] .module { border:var(--module-border); }
 [data-theme="bold"] #ticker-row { border:2px solid rgba(255,255,255,0.08); border-radius:var(--radius); }
 [data-theme="bold"] #weather-mod { border:2px solid rgba(255,255,255,0.08); }
-[data-theme="bold"] #qr-mod { border:2px solid rgba(255,255,255,0.08); }
-[data-theme="bold"]{ --dep-badge-w:84px; --dep-clock-w:190px; --dep-left-w:180px; }
+[data-theme="bold"] #qr-mod, [data-theme="bold"] #hours-mod { border:2px solid rgba(255,255,255,0.08); }
+[data-theme="bold"]{ --dep-badge-w:clamp(56px,14.5cqw,84px); --dep-clock-w:clamp(90px,26cqw,190px); --dep-left-w:clamp(72px,22cqw,180px); }
 [data-theme="bold"] .dep-row { min-height:clamp(60px,8vh,96px); }
 [data-theme="bold"] .dh-stop { font-size:clamp(1.5rem,3vw,2.6rem); font-weight:800; letter-spacing:0.03em; }
 [data-theme="bold"] .dep-badge { font-size:clamp(1.2rem,1.8vw,1.6rem); font-weight:800; }
@@ -108,14 +108,15 @@ html,body{width:100%;height:100%;overflow:hidden;font-family:var(--font);backgro
 .error-link a{color:rgba(255,255,255,0.5);}
 
 /* ── LAYOUT ── */
-#app{display:grid;grid-template-rows:calc(var(--topbar-h) + var(--logo-extra)) var(--ticker-h) 1fr var(--footer-h);height:100vh;width:100vw;padding:var(--gap) var(--gap) 0;gap:0;}
+#app{display:grid;grid-template-rows:calc(var(--topbar-h) + var(--logo-extra)) calc(var(--ticker-h) + 2 * var(--gap)) 1fr var(--footer-h);height:100vh;width:100vw;padding:var(--gap) var(--gap) 0;gap:0;}
 
 /* ── TOPBAR ── */
 #topbar{display:flex;align-items:center;gap:14px;padding:0 2px;margin-bottom:4px;}
 .tb-brand{display:flex;align-items:center;gap:10px;flex:1;min-width:0;}
-#brand-logo{height:calc(var(--topbar-h) + var(--logo-extra) - 8px);max-width:min(40vw,560px);object-fit:contain;object-position:left center;flex-shrink:0;filter:brightness(0) invert(1);}
+html.has-logo .tb-brand{padding-left:8px;}
+#brand-logo{height:calc(var(--topbar-h) + var(--logo-extra) - 26px);padding:4px 0;box-sizing:content-box;max-width:min(40vw,560px);object-fit:contain;object-position:left center;flex-shrink:0;filter:brightness(0) invert(1);}
 /* Logotyp finns → toppraden växer så att loggan får ta stor plats */
-html.has-logo{--logo-extra:clamp(24px,4vh,44px);}
+html.has-logo{--logo-extra:clamp(32px,5vh,56px);}
 html.has-logo.logo-only #brand-logo{max-width:min(60vw,900px);}
 html.logo-only #brand-name{display:none;}
 #brand-logo.color{filter:none;}
@@ -129,7 +130,7 @@ html.logo-only #brand-name{display:none;}
 #tb-date{font-size:0.75rem;color:rgba(255,255,255,0.55);letter-spacing:0.06em;text-transform:uppercase;margin-top:2px;}
 
 /* ── TICKER ── */
-#ticker-row{display:flex;align-items:stretch;border-radius:var(--radius);overflow:hidden;margin-bottom:var(--gap);height:var(--ticker-h);flex-shrink:0;box-shadow:0 2px 10px rgba(0,0,0,0.3);}
+#ticker-row{display:flex;align-items:stretch;border-radius:var(--radius);overflow:hidden;margin:var(--gap) 0;height:var(--ticker-h);flex-shrink:0;box-shadow:0 2px 10px rgba(0,0,0,0.3);}
 .ticker-tag{background:var(--ticker-tag-bg);color:rgba(255,255,255,0.65);font-size:0.75rem;font-weight:700;letter-spacing:2.5px;text-transform:uppercase;padding:0 24px;display:flex;align-items:center;flex-shrink:0;border-right:1px solid rgba(255,255,255,0.08);white-space:nowrap;}
 .ticker-track{background:var(--ticker-bg);overflow:hidden;flex:1;display:flex;align-items:center;-webkit-mask-image:linear-gradient(to right,transparent 0%,black 2%,black 98%,transparent 100%);mask-image:linear-gradient(to right,transparent 0%,black 2%,black 98%,transparent 100%);}
 .ticker-inner{display:flex;white-space:nowrap;}
@@ -138,6 +139,8 @@ html.logo-only #brand-name{display:none;}
 @keyframes ticker-scroll{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
 
 /* ── CONTENT ── */
+/* Brädorna mäts i sin egen bredd så att kolumnerna krymper på smala skärmar */
+.module{container-type:inline-size;}
 #content{display:grid;grid-template-columns:1fr;gap:var(--gap);min-height:0;overflow:hidden;}
 .module{background:var(--mod-bg);border-radius:var(--radius);overflow:hidden;display:flex;flex-direction:column;min-height:0;box-shadow:var(--mod-shadow);}
 
@@ -185,25 +188,43 @@ html.logo-only #brand-name{display:none;}
 
 /* ── FOOTER ── */
 #footer{display:flex;align-items:stretch;gap:var(--gap);padding:var(--gap) 0;flex-shrink:0;}
-#weather-mod{flex:1;background:var(--mod-bg);border-radius:var(--radius);display:flex;flex-direction:column;box-shadow:0 4px 16px rgba(0,0,0,0.3);overflow:hidden;min-width:0;}
+#weather-mod{container-type:inline-size;flex:1;background:var(--mod-bg);border-radius:var(--radius);display:flex;flex-direction:column;box-shadow:0 4px 16px rgba(0,0,0,0.3);overflow:hidden;min-width:0;}
 .wm-heading{font-size:0.7rem;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:var(--mod-text3);padding:12px 24px 0;}
-.wm-body{display:flex;align-items:center;gap:24px;padding:10px 24px 14px;flex:1;overflow:hidden;}
+.wm-body{display:flex;align-items:center;gap:clamp(18px,2.2cqw,44px);padding:10px 24px 14px;flex:1;overflow:hidden;}
 .wm-main{display:flex;align-items:center;gap:14px;flex-shrink:0;}
-.wm-icon{font-size:3.4rem;line-height:1;}
-.wm-temp{font-size:3.2rem;font-weight:700;color:var(--mod-text);line-height:1;}
-.wm-temp sup{font-size:1.2rem;color:var(--mod-text2);}
-.wm-desc{font-size:0.95rem;color:var(--mod-text2);margin-top:5px;}
+.wm-icon{font-size:clamp(3.4rem,min(4.6cqw,7vh),5.4rem);line-height:1;}
+.wm-temp{font-size:clamp(3.2rem,min(4.4cqw,6.8vh),5.2rem);font-weight:700;color:var(--mod-text);line-height:1;}
+.wm-temp sup{font-size:clamp(1.2rem,min(1.6cqw,2.6vh),1.9rem);color:var(--mod-text2);}
+.wm-desc{font-size:clamp(0.95rem,min(1.3cqw,2.2vh),1.5rem);color:var(--mod-text2);margin-top:5px;}
 .wm-sep{width:1px;background:var(--mod-border);align-self:stretch;flex-shrink:0;margin:4px 0;}
-.wm-dets{display:flex;gap:20px;flex-shrink:0;}
+.wm-dets{display:flex;gap:clamp(20px,2cqw,44px);flex:1 1 auto;justify-content:space-around;min-width:0;}
 .wm-det{display:flex;flex-direction:column;gap:4px;}
-.wm-det-l{font-size:0.62rem;font-weight:700;letter-spacing:0.07em;text-transform:uppercase;color:var(--mod-text3);}
-.wm-det-v{font-size:1.1rem;font-weight:500;color:var(--mod-text);}
+.wm-det-l{font-size:clamp(0.62rem,min(0.9cqw,1.5vh),0.95rem);font-weight:700;letter-spacing:0.07em;text-transform:uppercase;color:var(--mod-text3);}
+.wm-det-v{font-size:clamp(1.1rem,min(1.7cqw,2.8vh),1.9rem);white-space:nowrap;font-weight:500;color:var(--mod-text);}
 .wm-sep2{width:1px;background:var(--mod-border);align-self:stretch;flex-shrink:0;margin:4px 0;}
-.wm-fc{display:flex;gap:14px;overflow:hidden;}
+.wm-fc{display:flex;gap:clamp(14px,1.4cqw,32px);overflow:hidden;flex:1.4 1 auto;justify-content:space-around;min-width:0;}
 .wm-fc-d{display:flex;flex-direction:column;align-items:center;gap:5px;flex-shrink:0;min-width:52px;}
-.wm-fc-l{font-size:0.7rem;color:var(--mod-text3);text-transform:uppercase;letter-spacing:0.03em;}
-.wm-fc-i{font-size:1.6rem;line-height:1;}
-.wm-fc-t{font-size:0.88rem;font-weight:600;color:var(--mod-text2);}
+.wm-fc-l{font-size:clamp(0.7rem,min(1cqw,1.7vh),1.05rem);color:var(--mod-text3);text-transform:uppercase;letter-spacing:0.03em;}
+.wm-fc-i{font-size:clamp(1.6rem,min(2.5cqw,4.2vh),2.8rem);line-height:1;}
+.wm-fc-t{font-size:clamp(0.88rem,min(1.3cqw,2.2vh),1.5rem);white-space:nowrap;font-weight:600;color:var(--mod-text2);}
+/* Öppettider: rubrik + tre rader, ligger mellan väder och QR-kod */
+#hours-mod{background:var(--mod-bg);border-radius:var(--radius);display:flex;flex-direction:column;box-shadow:0 4px 16px rgba(0,0,0,0.3);overflow:hidden;flex:0 1 auto;min-width:clamp(240px,22vw,380px);max-width:34vw;}
+html.no-weather #hours-mod{flex:1;max-width:none;}
+.hm-rows{display:flex;flex-direction:column;justify-content:center;gap:clamp(4px,0.9vh,10px);padding:10px 24px 14px;flex:1;}
+.hm-row{display:flex;justify-content:space-between;align-items:baseline;gap:18px;font-size:1.05rem;line-height:1.25;}
+.hm-d{color:var(--mod-text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
+.hm-t{color:var(--mod-text);font-weight:600;white-space:nowrap;flex-shrink:0;}
+#footer{justify-content:flex-end;}
+html.no-footer #app{grid-template-rows:calc(var(--topbar-h) + var(--logo-extra)) calc(var(--ticker-h) + 2 * var(--gap)) 1fr;}
+/* Infobandet längst ner på sidan */
+html.ticker-bottom #ticker-row{order:9;}
+html.ticker-bottom #app{grid-template-rows:calc(var(--topbar-h) + var(--logo-extra)) 1fr var(--footer-h) calc(var(--ticker-h) + 2 * var(--gap));}
+html.ticker-bottom.no-footer #app{grid-template-rows:calc(var(--topbar-h) + var(--logo-extra)) 1fr calc(var(--ticker-h) + 2 * var(--gap));}
+html.no-footer #footer{display:none;}
+/* Väderwidgeten tappar prognosdagar när den blir smal i stället för att flyta ihop */
+.wm-det-l{white-space:nowrap;}
+@container (max-width:1000px){ .wm-fc-d:nth-child(n+4){display:none;} }
+@container (max-width:760px){ .wm-sep2,.wm-fc{display:none;} }
 #qr-mod{background:var(--mod-bg);border-radius:var(--radius);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px 22px;gap:8px;flex-shrink:0;box-shadow:0 4px 16px rgba(0,0,0,0.3);}
 #qr-canvas{border-radius:4px;}
 #qr-label{font-size:0.68rem;color:var(--mod-text3);letter-spacing:0.05em;text-transform:uppercase;text-align:center;line-height:1.4;max-width:90px;}
@@ -268,6 +289,10 @@ html.logo-only #brand-name{display:none;}
         <div class="wm-sep2"></div>
         <div class="wm-fc" id="wm-forecast"></div>
       </div>
+    </div>
+    <div id="hours-mod" style="display:none">
+      <div class="wm-heading" id="hm-heading">Öppettider</div>
+      <div class="hm-rows" id="hm-rows"></div>
     </div>
     <div id="qr-mod">
       <div id="qr-canvas"></div>
@@ -368,9 +393,9 @@ function applyConfig() {
   const wh = document.getElementById('wm-heading');
   if (wh) wh.textContent = CFG.locationName ? `Väder · ${CFG.locationName}` : 'Väder';
 
+  const root = document.documentElement;
   if (CFG.logoFile) {
     const img = document.getElementById('brand-logo');
-    const root = document.documentElement;
     img.onerror = () => {   // trasig/saknad logotyp → visa texten som vanligt
       img.style.display = 'none';
       root.classList.remove('has-logo', 'logo-only');
@@ -384,6 +409,32 @@ function applyConfig() {
 
   const qrLabel = document.getElementById('qr-label');
   qrLabel.innerHTML = (CFG.qrlabel || 'Öppna i\nmobilen').replace(/\n/g, '<br>');
+
+  root.classList.toggle('ticker-bottom', CFG.tickerPos === 'bottom');
+
+  // Moduler i sidfoten: väder, öppettider, QR-kod (äldre configs saknar fälten → väder + QR på)
+  const showWeather = CFG.showWeather !== false;
+  const showQr      = CFG.showQr !== false;
+  const rows = (Array.isArray(CFG.hours) ? CFG.hours : [])
+    .map(x => ({ d: String((x && x.d) || '').trim(), t: String((x && x.t) || '').trim() }))
+    .filter(x => x.d || x.t).slice(0, 3);
+  const showHours = CFG.showHours === true && rows.length > 0;
+  document.getElementById('weather-mod').style.display = showWeather ? '' : 'none';
+  document.getElementById('qr-mod').style.display      = showQr ? '' : 'none';
+  document.getElementById('hours-mod').style.display   = showHours ? '' : 'none';
+  root.classList.toggle('no-weather', !showWeather);
+  root.classList.toggle('no-footer', !showWeather && !showHours && !showQr);
+  if (showHours) {
+    document.getElementById('hm-heading').textContent = (CFG.hoursTitle || '').trim() || 'Öppettider';
+    const box = document.getElementById('hm-rows');
+    box.textContent = '';
+    rows.forEach(x => {
+      const row = document.createElement('div'); row.className = 'hm-row';
+      const d = document.createElement('span'); d.className = 'hm-d'; d.textContent = x.d;
+      const t = document.createElement('span'); t.className = 'hm-t'; t.textContent = x.t;
+      row.append(d, t); box.appendChild(row);
+    });
+  }
 }
 
 // ── Transport icons ────────────────────────────────────────
@@ -485,9 +536,12 @@ async function refresh(i) {
   const id=CFG.stops[i], dl=document.getElementById('dl-'+i);
   if(!dl) return;
   try{
-    const res=await fetchDeps(id), deps=res.data;
+    const res=await fetchDeps(id); let deps=res.data;
+    // Hållplatser med flera trafikslag (t.ex. T-bana + buss): visa bara de valda
+    const mf=(CFG.stopModes||[])[i], modeSet=Array.isArray(mf)&&mf.length?new Set(mf.map(m=>m==='SHIP'?'FERRY':m)):null;
+    if(modeSet)deps=deps.filter(d=>modeSet.has(d.mode));
     const forcedIcon=CFG.icons[i]||null;
-    if(!forcedIcon){const mc={};deps.forEach(d=>{mc[d.mode]=(mc[d.mode]||0)+1;});const dom=Object.keys(mc).sort((a,b)=>mc[b]-mc[a])[0]||'BUS';const ie=document.getElementById('dhi-'+i);if(ie)ie.innerHTML=modeIcon(dom,48);}
+    if(!forcedIcon){const mc={};deps.forEach(d=>{mc[d.mode]=(mc[d.mode]||0)+1;});const dom=Object.keys(mc).sort((a,b)=>mc[b]-mc[a])[0]||(modeSet&&modeSet.size===1?[...modeSet][0]:'BUS');const ie=document.getElementById('dhi-'+i);if(ie)ie.innerHTML=modeIcon(dom,48);}
     // Subtitle: walk time instead of transport mode
     const se=document.getElementById('dhs-'+i);
     if(se){
@@ -526,6 +580,7 @@ const WI={0:'☀️',1:'🌤',2:'⛅',3:'☁️',45:'🌫',48:'🌫',51:'🌦',5
 const WD={0:'Klart',1:'Mestadels klart',2:'Delvis molnigt',3:'Mulet',45:'Dimma',48:'Rimfrostdimma',51:'Lätt duggregn',53:'Duggregn',55:'Kraftigt duggregn',61:'Lätt regn',63:'Regn',65:'Kraftigt regn',71:'Lätt snö',73:'Snö',75:'Kraftigt snöfall',77:'Snöflingor',80:'Regnskurar',81:'Kraftiga skurar',82:'Skyfall',95:'Åska',96:'Åska m. hagel',99:'Kraftig åska'};
 const DS=['Sön','Mån','Tis','Ons','Tor','Fre','Lör'];
 async function fetchWeather(){
+  if(CFG.showWeather===false)return;
   try{
     const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${CFG.lat||59.33}&longitude=${CFG.lon||18.07}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,visibility&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=Europe%2FStockholm&forecast_days=5`);
     if(!r.ok)throw new Error('HTTP '+r.status);

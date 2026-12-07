@@ -137,6 +137,29 @@ const MAX_STOPS = 4;
 function checkStops(body) {
   if (body && Array.isArray(body.stops) && body.stops.length > MAX_STOPS)
     throw new Error(`Max ${MAX_STOPS} hållplatser per kiosk`);
+  // stopModes[i] = vilka trafikslag som visas för hållplats i (tom lista = alla)
+  if (body && body.stopModes !== undefined) {
+    const ok = ['METRO', 'BUS', 'TRAM', 'TRAIN', 'SHIP', 'FERRY'];
+    if (!Array.isArray(body.stopModes) || body.stopModes.length > MAX_STOPS ||
+        !body.stopModes.every(a => Array.isArray(a) && a.length <= ok.length && a.every(m => ok.includes(m))))
+      throw new Error('Ogiltigt värde för stopModes');
+  }
+}
+
+// Öppettider: rubrik + högst 3 rader {d: dag, t: tid}
+function checkHours(body) {
+  if (!body) return;
+  if (body.hoursTitle !== undefined && (typeof body.hoursTitle !== 'string' || body.hoursTitle.length > 40))
+    throw new Error('Ogiltig rubrik för öppettider (max 40 tecken)');
+  if (body.hours !== undefined) {
+    if (!Array.isArray(body.hours) || body.hours.length > 3)
+      throw new Error('Max 3 rader med öppettider');
+    for (const r of body.hours)
+      if (!r || typeof r.d !== 'string' || typeof r.t !== 'string' || r.d.length > 40 || r.t.length > 40)
+        throw new Error('Ogiltig rad i öppettider (max 40 tecken per fält)');
+  }
+  for (const k of ['showWeather', 'showHours', 'showQr'])
+    if (body[k] !== undefined && typeof body[k] !== 'boolean') throw new Error(`${k} måste vara true/false`);
 }
 
 // ── Default config template ────────────────────────────────
@@ -151,6 +174,11 @@ function defaultConfig(slug) {
     hideBrandText: false,
     qr:          '',
     qrlabel:     'Öppna i\nmobilen',
+    showWeather: true,
+    showHours:   false,
+    showQr:      true,
+    hoursTitle:  'Öppettider',
+    hours:       [],
     stops:       [],
     stopNames:   [],
     colors:      [],
@@ -280,6 +308,71 @@ async function handleProxy(req, res, parsed) {
   return staleOk(entry) ? sendProxied(res, entry.good, 'STALE') : sendProxied(res, result, 'ERR');
 }
 
+// ── Hållplatsindex med trafikslag ──────────────────────────
+// SL:s /sites saknar trafikslag; det finns bara på stop-points (stop_area.type).
+// Vi slår ihop dem här en gång per dygn och skickar en slimmad lista (m = slag).
+const SL_BASE = 'https://transport.integration.sl.se/v1';
+const MODE_OF_TYPE = { METROSTN: 'METRO', BUSTERM: 'BUS', TRAMSTN: 'TRAM', RAILWSTN: 'TRAIN', SHIPBER: 'SHIP', FERRYBER: 'SHIP' };
+const MODE_ORDER = ['METRO', 'TRAIN', 'TRAM', 'BUS', 'SHIP'];
+const STOP_INDEX_TTL = 24 * 3600_000, STOP_INDEX_STALE = 7 * 24 * 3600_000;
+let stopIndex = null;      // { ts, body }
+let stopIndexBad = 0;      // tid för senaste misslyckande
+let stopIndexInflight = null;
+
+async function slJson(pathname) {
+  const r = await fetch(SL_BASE + pathname, {
+    headers: { 'Accept': 'application/json', 'User-Agent': 'slkiosk-proxy/2.1' },
+    signal: AbortSignal.timeout(40_000),
+    redirect: 'error',
+  });
+  if (!r.ok) throw new Error(`SL ${pathname} → ${r.status}`);
+  return r.json();
+}
+
+async function buildStopIndex() {
+  const [sites, points] = await Promise.all([slJson('/sites?expand=true'), slJson('/stop-points')]);
+  const areaMode = new Map();
+  for (const sp of points) {
+    const m = MODE_OF_TYPE[sp.stop_area && sp.stop_area.type];
+    if (m && !areaMode.has(sp.stop_area.id)) areaMode.set(sp.stop_area.id, m);
+  }
+  const out = sites.map(s => {
+    const modes = new Set((s.stop_areas || []).map(a => areaMode.get(a)).filter(Boolean));
+    return {
+      id: s.id, name: s.name, note: s.note || '', lat: s.lat, lon: s.lon,
+      m: MODE_ORDER.filter(x => modes.has(x)),
+    };
+  });
+  return Buffer.from(JSON.stringify(out));
+}
+
+async function handleStopIndex(req, res) {
+  if (req.method !== 'GET') return json(res, 405, { error: 'Endast GET' });
+  if (!proxyLimiter.take(clientIp(req)))
+    return json(res, 429, { error: 'För många anrop' }, { 'Retry-After': '60' });
+  const send = (e, state) => {
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache', 'X-Cache': state });
+    res.end(e.body);
+  };
+  const now = Date.now();
+  if (stopIndex && now - stopIndex.ts < STOP_INDEX_TTL) return send(stopIndex, 'HIT');
+  const staleOk = stopIndex && now - stopIndex.ts < STOP_INDEX_STALE;
+  if (now - stopIndexBad < 60_000) {
+    return staleOk ? send(stopIndex, 'STALE') : json(res, 502, { error: 'Hållplatslistan kunde inte hämtas, försök igen om en stund' });
+  }
+  if (!stopIndexInflight) {
+    stopIndexInflight = buildStopIndex().finally(() => { stopIndexInflight = null; });
+  }
+  try {
+    stopIndex = { ts: Date.now(), body: await stopIndexInflight };
+    return send(stopIndex, 'MISS');
+  } catch (e) {
+    stopIndexBad = Date.now();
+    console.warn('[stop-index]', e.message);
+    return staleOk ? send(stopIndex, 'STALE') : json(res, 502, { error: 'Hållplatslistan kunde inte hämtas, försök igen om en stund' });
+  }
+}
+
 // ── Server ─────────────────────────────────────────────────
 const server = http.createServer(async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -298,6 +391,9 @@ const server = http.createServer(async (req, res) => {
     return json(res, 200, { ok: true });
   }
 
+  // ── GET /api/stop-index — hållplatser + trafikslag (cache 24 h) ──
+  if (parts[0] === 'stop-index' && !parts[1]) return handleStopIndex(req, res);
+
   // ── GET /api/proxy?url=... — Trafiklab/SL via cache + gränser ──
   if (parts[0] === 'proxy' && !parts[1]) return handleProxy(req, res, parsed);
 
@@ -312,7 +408,7 @@ const server = http.createServer(async (req, res) => {
     if (!requireAuth(req, res)) return;
     try {
       const body = JSON.parse(await readBody(req));
-      checkStops(body);
+      checkStops(body); checkHours(body);
       const slug = (body.slug || '').toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_-]/g, '');
       if (!slugOk(slug)) return json(res, 400, { error: 'Ogiltigt slug' });
       const dir = path.join(DATA_DIR, slug);
@@ -354,7 +450,7 @@ const server = http.createServer(async (req, res) => {
       try {
         const body = JSON.parse(await readBody(req));
         if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-        checkStops(body);
+        checkStops(body); checkHours(body);
         const existing = readJSON(cfgFile, defaultConfig(slug));
         writeJSON(cfgFile, { ...existing, ...body, slug });
         console.log(`[api] Config sparad: ${slug}`);

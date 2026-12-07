@@ -85,12 +85,24 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:1
 /* ── EDIT VIEW ── */
 .edit-topbar{background:var(--blue);height:52px;display:flex;align-items:center;padding:0 20px;gap:12px;position:sticky;top:0;z-index:10;}
 .edit-topbar-title{color:white;font-weight:700;font-size:1rem;flex:1;}
-.edit-container{max-width:700px;margin:0 auto;padding:24px 16px 120px;}
+.edit-container{max-width:920px;margin:0 auto;padding:24px 16px 120px;}
 
 /* ── TABS ── */
-.tabs{display:flex;gap:0;border-bottom:2px solid var(--border);margin-bottom:24px;}
-.tab{padding:10px 20px;font-size:0.85rem;font-weight:700;cursor:pointer;color:var(--text3);border-bottom:3px solid transparent;margin-bottom:-2px;transition:all .15s;background:none;border-top:none;border-left:none;border-right:none;font-family:var(--font);}
-.tab.active{color:var(--blue);border-bottom-color:var(--blue);}
+.tabs{display:flex;gap:8px;margin-bottom:24px;padding:6px;background:var(--card);border:1px solid var(--border);border-radius:14px;position:sticky;top:8px;z-index:50;box-shadow:0 2px 10px rgba(0,0,0,.06);}
+.tab{flex:1;display:flex;align-items:center;justify-content:center;gap:10px;padding:16px 14px;font-size:1.05rem;font-weight:700;cursor:pointer;color:var(--text2);border:2px solid transparent;border-radius:10px;transition:background .15s,color .15s;background:none;font-family:var(--font);white-space:nowrap;}
+.tab:hover{background:var(--blue-bg);color:var(--blue);}
+.tab.active{background:var(--blue);color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.18);}
+.tab:focus-visible{outline:3px solid var(--blue);outline-offset:2px;}
+.tab-count{font-size:0.78rem;font-weight:700;min-width:22px;padding:2px 7px;border-radius:99px;background:rgba(0,0,0,.1);line-height:1.3;}
+.tab.active .tab-count{background:rgba(255,255,255,.25);}
+@media (max-width:560px){.tab{flex-direction:column;gap:4px;padding:10px 4px;font-size:0.85rem;}}
+.seg{display:flex;gap:10px;margin-top:6px;}
+.seg label{flex:1;display:flex;align-items:center;gap:12px;padding:10px 12px;border:2px solid var(--border);border-radius:10px;cursor:pointer;background:var(--card);font-size:0.88rem;font-weight:600;}
+.seg label:has(input:checked){border-color:var(--blue);background:var(--blue-bg);color:var(--blue);}
+.seg input{position:absolute;opacity:0;pointer-events:none;}
+.seg-ico{width:44px;height:56px;border:2px solid currentColor;border-radius:5px;display:flex;flex-direction:column;gap:3px;padding:3px;flex-shrink:0;opacity:.85;}
+.seg-ico i{display:block;border-radius:2px;background:currentColor;opacity:.3;flex:1;}
+.seg-ico i.tk{flex:0 0 7px;opacity:1;}
 .tab-panel{display:none;}
 .tab-panel.active{display:block;}
 
@@ -134,6 +146,44 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:1
 .stop-dd-item:hover { background:var(--blue-bg); }
 .stop-dd-name { flex:1;font-weight:500; }
 .stop-dd-id { font-size:0.68rem;color:var(--text3); }
+.group-card{border:1.5px solid var(--border);border-radius:14px;background:var(--card);padding:18px 18px 4px;margin-bottom:24px;}
+.group-head{margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--border);}
+.group-title{font-size:1.05rem;font-weight:700;color:var(--text);}
+.group-sub{font-size:0.78rem;color:var(--text3);margin-top:2px;}
+.wcard-hint{font-size:0.8rem;color:var(--text3);margin:-2px 0 12px;}
+.wcard{border:1.5px solid var(--border);border-radius:14px;background:var(--card);margin-bottom:14px;transition:background .15s,border-color .15s;}
+.wcard-head{display:flex;align-items:center;gap:14px;padding:14px 16px;}
+.wcard-ico{width:44px;height:44px;border-radius:11px;background:var(--blue-bg);color:var(--blue);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.wcard-text{flex:1;min-width:0;}
+.wcard-title{font-size:1.05rem;font-weight:700;color:var(--text);}
+.wcard-sub{font-size:0.78rem;color:var(--text3);line-height:1.4;margin-top:2px;}
+.wcard-head .sw{margin:0 0 0 auto;flex-shrink:0;}
+.wcard-state{min-width:44px;font-size:0.78rem;font-weight:700;color:var(--text2);}
+.wcard-body{padding:16px;border-top:1px solid var(--border);}
+.wcard.off{background:#e6e7e9;border-style:dashed;}
+.wcard.off .wcard-ico{background:#d5d7db;color:#8b9099;}
+.wcard.off .wcard-title{color:var(--text3);}
+.wcard.off .wcard-body{opacity:.5;filter:grayscale(1);pointer-events:none;user-select:none;border-top-color:transparent;}
+.mod-card{border:1px solid var(--border);border-radius:10px;padding:4px 14px 14px;background:var(--card);}
+.mod-card .sw{margin-top:12px;}
+.mod-hint{font-size:0.72rem;color:var(--text3);margin:3px 0 0 48px;line-height:1.4;}
+.hours-box{margin:10px 0 0 48px;padding:12px;border:1px dashed var(--border);border-radius:8px;display:none;}
+.hours-box.show{display:block;}
+.hours-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;}
+.stop-modes { display:inline-flex;gap:4px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end; }
+.mode-chip { display:inline-flex;align-items:center;gap:4px;font-size:0.68rem;font-weight:700;line-height:1;padding:3px 7px 3px 5px;border-radius:999px;color:#fff;white-space:nowrap; }
+.mode-chip svg { flex-shrink:0; }
+.mode-chip.METRO { background:#0a7d3b; }
+.mode-chip.BUS   { background:#1f5fa8; }
+.mode-chip.TRAM  { background:#8a5a2b; }
+.mode-chip.TRAIN { background:#c2185b; }
+.mode-chip.SHIP  { background:#00758a; }
+button.mode-chip { border:none;cursor:pointer;font-family:inherit;transition:opacity .12s,filter .12s; }
+button.mode-chip:hover { filter:brightness(1.12); }
+button.mode-chip:focus-visible { outline:2px solid var(--blue);outline-offset:2px; }
+button.mode-chip.off { background:#c3c8d0;color:#5b6470;text-decoration:line-through;opacity:.85; }
+.stop-mode-hint { font-size:0.72rem;color:var(--text3);margin-top:4px;display:none; }
+.stop-mode-hint.show { display:block; }
 .stop-selected-box { background:var(--blue-bg);border:1.5px solid var(--blue);border-radius:6px;padding:7px 10px;display:none;align-items:center;gap:8px; }
 .stop-selected-box.show { display:flex; }
 .stop-selected-name { flex:1;font-weight:600;font-size:0.85rem; }
@@ -198,8 +248,30 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:1
 /* ── WALK TOGGLE IN STOP ROW ── */
 .walk-toggle { display:flex;align-items:center;justify-content:center;gap:4px;font-size:0.72rem;color:var(--text3);cursor:pointer;user-select:none;white-space:nowrap; }
 .walk-toggle input { accent-color:var(--blue);cursor:pointer; }
-.stop-row { display:grid;grid-template-columns:1fr 90px 80px 52px 36px;gap:8px;align-items:start; }
-.stop-row-headers { display:grid;grid-template-columns:1fr 90px 80px 52px 36px;gap:8px;margin-bottom:4px; }
+.stop-row { display:grid;grid-template-columns:30px minmax(0,1fr) 120px 132px 56px 36px;gap:8px;align-items:start;padding:6px 0;border-radius:10px;transition:background .12s; }
+.stop-row-headers { display:grid;grid-template-columns:30px minmax(0,1fr) 120px 132px 56px 36px;gap:8px;margin-bottom:4px; }
+.stop-row-label { font-size:0.74rem;font-weight:600; }
+.stop-row.dragging { opacity:.35; }
+.stop-row.drag-over { background:var(--blue-bg);box-shadow:0 0 0 2px var(--blue);}
+.stop-handle { height:46px;display:flex;align-items:center;justify-content:center;color:var(--text3);cursor:grab;border-radius:8px;user-select:none;touch-action:none; }
+.stop-handle:hover { color:var(--blue);background:var(--blue-bg); }
+.stop-handle:active { cursor:grabbing; }
+.stop-handle:focus-visible { outline:2px solid var(--blue);outline-offset:1px; }
+/* Stora fält: samma höjd som hållplatsraden */
+.stop-search-input { height:46px;font-size:0.95rem;border-radius:8px; }
+.stop-selected-box { min-height:46px;padding:4px 12px;border-radius:8px;font-size:0.95rem;row-gap:4px; }
+@media (max-width:1000px){ .stop-selected-box{flex-wrap:wrap;} }
+.stop-selected-box .stop-selected-name { min-width:110px; }
+.stop-selected-box .stop-modes { margin-left:auto; }
+.stop-color-sel, .stop-icon-sel { height:46px;font-size:0.95rem;font-weight:600;border-radius:8px;padding:0 10px;border-width:1.5px; }
+.stop-color-sel:focus, .stop-icon-sel:focus { border-color:var(--blue); }
+.stop-row .walk-toggle { height:46px; }
+.stop-row .btn-remove-stop { height:46px;width:36px; }
+@media (max-width:760px){
+  .stop-row, .stop-row-headers { grid-template-columns:30px minmax(0,1fr) 40px; }
+  .stop-row > .stop-color-sel, .stop-row > .stop-icon-sel, .stop-row > .walk-toggle { grid-column:2; }
+  .stop-row-headers > :nth-child(n+3):not(:last-child) { display:none; }
+}
 .location-row { display:flex;gap:8px;align-items:flex-start; }
 .location-search-wrap { flex:1;position:relative; }
 .btn-geolocate { width:40px;height:36px;border:1.5px solid var(--border);border-radius:8px;background:var(--card);color:var(--text3);cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .15s; }
@@ -227,7 +299,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:1
 .logo-preview-inner .lp-clock{color:#fff;font-weight:700;font-size:1.6rem;letter-spacing:.04em;opacity:.9;}
 .logo-preview-inner.logo-only .lp-text .logo-preview-name{display:none;}
 .logo-preview-inner.logo-only .logo-preview-img{max-width:75%;}
-.logo-preview-img{height:68px;max-width:55%;object-fit:contain;filter:brightness(0) invert(1);}
+.logo-preview-img{height:60px;padding:3px 0;box-sizing:content-box;max-width:55%;object-fit:contain;filter:brightness(0) invert(1);}
 .logo-preview-img.color{filter:none;}
 .logo-preview-label{font-size:0.75rem;color:rgba(255,255,255,0.5);}
 .logo-preview-name{font-size:1.1rem;font-weight:700;color:white;}
@@ -356,14 +428,20 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:1
 
       <!-- TABS -->
       <div class="tabs">
-        <button class="tab active" onclick="switchTab('branding')">Branding</button>
-        <button class="tab" onclick="switchTab('stops')">Hållplatser</button>
-        <button class="tab" onclick="switchTab('ticker')">Infobandet</button>
+        <button class="tab active" onclick="switchTab('branding')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2a10 10 0 100 20c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4a4 4 0 004-4C21.4 6 17.2 2 12 2z"/></svg>Branding</button>
+        <button class="tab" onclick="switchTab('stops')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>Hållplatser<span class="tab-count" id="tab-count-stops"></span></button>
+        <button class="tab" onclick="switchTab('ticker')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h16"/></svg>Infobandet<span class="tab-count" id="tab-count-info"></span></button>
       </div>
 
       <!-- TAB: BRANDING -->
       <div class="tab-panel active" id="tab-branding">
 
+        <!-- UTSEENDE: profil, namn, färg och logotyp i samma grupp -->
+        <div class="group-card">
+          <div class="group-head">
+            <div class="group-title">Utseende</div>
+            <div class="group-sub">Grafisk profil, namn, färg och logotyp.</div>
+          </div>
         <!-- THEME PICKER -->
         <div class="form-section">
           <label class="form-label">Grafisk profil</label>
@@ -418,17 +496,6 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:1
             <input class="form-input" type="color" id="cfg-accent" value="#1a2535" style="height:44px;padding:4px 8px;cursor:pointer;">
           </div>
         </div>
-        <div class="form-row-2">
-          <div class="form-section">
-            <label class="form-label">QR-kod URL</label>
-            <input class="form-input" type="url" id="cfg-qr" placeholder="https://foretaget.se">
-          </div>
-          <div class="form-section">
-            <label class="form-label">Text under QR-kod</label>
-            <input class="form-input" type="text" id="cfg-qrlabel" placeholder="Boka tid">
-          </div>
-        </div>
-
         <!-- LOGO UPLOAD -->
         <div class="form-section">
           <label class="form-label">Logotyp</label>
@@ -466,10 +533,41 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:1
             </div>
           </div>
         </div>
+        </div>
 
-        <!-- WEATHER LOCATION -->
+        <!-- KIOSK POSITION MAP -->
         <div class="form-section">
-          <label class="form-label">Väderplats</label>
+          <label class="form-label">Kioskens position</label>
+          <div class="form-hint" style="margin-bottom:8px">Klicka på kartan för att markera var kiosken befinner sig. Används för att beräkna gångtid till hållplatser.</div>
+          <div class="map-wrap">
+            <div id="kiosk-map"></div>
+          </div>
+          <div class="map-hint">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            Klicka för att flytta nålen
+            <span class="map-coords-display" id="map-coords-display"></span>
+          </div>
+          <input type="hidden" id="cfg-kiosk-lat">
+          <input type="hidden" id="cfg-kiosk-lon">
+        </div>
+
+        <!-- WIDGETS -->
+        <div class="form-section">
+          <label class="form-label">Widgets längst ner på skärmen</label>
+          <div class="wcard-hint">Slå på de widgets du vill visa. Avstängda widgets är gråa och visas inte på kiosken.</div>
+
+          <div class="wcard" id="wcard-weather">
+          <div class="wcard-head">
+            <div class="wcard-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 116.71-9h1.79a4.5 4.5 0 110 9z"/></svg></div>
+            <div class="wcard-text"><div class="wcard-title">Väder</div><div class="wcard-sub">Temperatur och prognos för fem dagar. Visas även uppe vid klockan.</div></div>
+            <label class="sw wcard-sw">
+              <input type="checkbox" id="cfg-showweather" onchange="updateWidgetCards()">
+              <span class="sw-track"></span>
+              <span class="wcard-state"></span>
+            </label>
+          </div>
+            <div class="wcard-body">
+              <label class="form-label">Väderplats</label>
           <div class="location-row">
             <div class="location-search-wrap">
               <svg class="stop-search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
@@ -489,22 +587,52 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:1
           </div>
           <input type="hidden" id="cfg-lat">
           <input type="hidden" id="cfg-lon">
-        </div>
+            </div>
+          </div>
 
-        <!-- KIOSK POSITION MAP -->
-        <div class="form-section">
-          <label class="form-label">Kioskens position</label>
-          <div class="form-hint" style="margin-bottom:8px">Klicka på kartan för att markera var kiosken befinner sig. Används för att beräkna gångtid till hållplatser.</div>
-          <div class="map-wrap">
-            <div id="kiosk-map"></div>
+          <div class="wcard" id="wcard-hours">
+          <div class="wcard-head">
+            <div class="wcard-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
+            <div class="wcard-text"><div class="wcard-title">Öppettider</div><div class="wcard-sub">Rubrik och tre rader. Visas mellan vädret och QR-koden.</div></div>
+            <label class="sw wcard-sw">
+              <input type="checkbox" id="cfg-showhours" onchange="updateWidgetCards()">
+              <span class="sw-track"></span>
+              <span class="wcard-state"></span>
+            </label>
           </div>
-          <div class="map-hint">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-            Klicka för att flytta nålen
-            <span class="map-coords-display" id="map-coords-display"></span>
+            <div class="wcard-body">
+              <label class="form-label">Rubrik</label>
+              <input class="form-input" type="text" id="cfg-hourstitle" maxlength="40" placeholder="Rubrik, t.ex. Öppettider">
+              <label class="form-label" style="margin-top:14px">Rader (dag och tid)</label>
+              <div class="hours-row"><input class="form-input" type="text" id="cfg-hours-d0" maxlength="40" placeholder="Dag, t.ex. Mån–fre"><input class="form-input" type="text" id="cfg-hours-t0" maxlength="40" placeholder="Tid, t.ex. 10–18"></div>
+              <div class="hours-row"><input class="form-input" type="text" id="cfg-hours-d1" maxlength="40" placeholder="Lördag"><input class="form-input" type="text" id="cfg-hours-t1" maxlength="40" placeholder="10–15"></div>
+              <div class="hours-row"><input class="form-input" type="text" id="cfg-hours-d2" maxlength="40" placeholder="Söndag"><input class="form-input" type="text" id="cfg-hours-t2" maxlength="40" placeholder="Stängt"></div>
+            </div>
           </div>
-          <input type="hidden" id="cfg-kiosk-lat">
-          <input type="hidden" id="cfg-kiosk-lon">
+
+          <div class="wcard" id="wcard-qr">
+          <div class="wcard-head">
+            <div class="wcard-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v3M14 20h3M20 20h1"/></svg></div>
+            <div class="wcard-text"><div class="wcard-title">QR-kod</div><div class="wcard-sub">En QR-kod som besökare kan skanna med mobilen.</div></div>
+            <label class="sw wcard-sw">
+              <input type="checkbox" id="cfg-showqr" onchange="updateWidgetCards()">
+              <span class="sw-track"></span>
+              <span class="wcard-state"></span>
+            </label>
+          </div>
+            <div class="wcard-body">
+              <div class="form-row-2" style="margin:0">
+                <div class="form-section" style="margin:0">
+                  <label class="form-label">QR-kod URL</label>
+                  <input class="form-input" type="url" id="cfg-qr" placeholder="https://foretaget.se">
+                </div>
+                <div class="form-section" style="margin:0">
+                  <label class="form-label">Text under QR-kod</label>
+                  <input class="form-input" type="text" id="cfg-qrlabel" placeholder="Boka tid">
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -513,10 +641,11 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:1
 
         <label class="form-label">Hållplatser</label>
         <div class="stop-row-headers">
-          <div class="stop-row-label" style="text-align:left;grid-column:1/3">Hållplats</div>
-          <div class="stop-row-label">Headerfärg</div>
-          <div class="stop-row-label">Ikon</div>
-          <div class="stop-row-label">🚶</div>
+          <div class="stop-row-label"></div>
+          <div class="stop-row-label" style="text-align:left">Hållplats – dra i ⠿ för att byta ordning</div>
+          <div class="stop-row-label" style="text-align:left">Färg på rubrik</div>
+          <div class="stop-row-label" style="text-align:left">Ikon</div>
+          <div class="stop-row-label">Gångtid</div>
           <div></div>
         </div>
         <div class="stops-list" id="stops-list"></div>
@@ -530,6 +659,13 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:1
       <div class="tab-panel" id="tab-ticker">
         <div style="font-size:0.82rem;color:var(--text3);margin-bottom:16px;line-height:1.6">
           Meddelandena rullar i infobandet på kiosken. Dra för att ändra ordning. Kiosken uppdateras inom 5 minuter efter att du sparat.
+        </div>
+        <div class="form-section" style="margin-bottom:20px">
+          <label class="form-label">Placering av infobandet</label>
+          <div class="seg">
+            <label><input type="radio" name="cfg-tickerpos" value="top" checked><span class="seg-ico"><i class="tk"></i><i></i><i></i></span>Längst upp, under logotypen</label>
+            <label><input type="radio" name="cfg-tickerpos" value="bottom"><span class="seg-ico"><i></i><i></i><i class="tk"></i></span>Längst ner på sidan</label>
+          </div>
         </div>
         <div class="info-list" id="info-list"></div>
         <div class="add-info-row" onclick="addInfoItem()">
@@ -700,6 +836,17 @@ async function openEdit(slug) {
   // Theme
   pickTheme(editCfg.theme || 'transit');
   document.getElementById('cfg-qr').value        = editCfg.qr         || '';
+  document.querySelectorAll('input[name=cfg-tickerpos]').forEach(r => { r.checked = r.value === (editCfg.tickerPos === 'bottom' ? 'bottom' : 'top'); });
+  document.getElementById('cfg-showweather').checked = editCfg.showWeather !== false;
+  document.getElementById('cfg-showqr').checked      = editCfg.showQr !== false;
+  document.getElementById('cfg-showhours').checked   = editCfg.showHours === true;
+  document.getElementById('cfg-hourstitle').value    = editCfg.hoursTitle || '';
+  for (let k = 0; k < 3; k++) {
+    const r = (editCfg.hours || [])[k] || {};
+    document.getElementById('cfg-hours-d' + k).value = r.d || '';
+    document.getElementById('cfg-hours-t' + k).value = r.t || '';
+  }
+  updateHoursBox(); updateQrFields();
   document.getElementById('cfg-qrlabel').value   = (editCfg.qrlabel||'').replace(/\\n/g,'\n');
   document.getElementById('cfg-lat').value = editCfg.lat || 59.3293;
   document.getElementById('cfg-lon').value = editCfg.lon || 18.0686;
@@ -748,7 +895,13 @@ async function openEdit(slug) {
 }
 
 // ── TABS ───────────────────────────────────────────────────
+function updateTabCounts() {
+  const s = document.getElementById('tab-count-stops'), i = document.getElementById('tab-count-info');
+  if (s) s.textContent = ((editCfg && editCfg.stops) || []).filter(Boolean).length;
+  if (i) i.textContent = (editInfo || []).length;
+}
 function switchTab(name) {
+  updateTabCounts();
   document.querySelectorAll('.tab').forEach((t,i) => {
     const names = ['branding','stops','ticker'];
     t.classList.toggle('active', names[i] === name);
@@ -758,6 +911,57 @@ function switchTab(name) {
 }
 
 // ── STOPS ──────────────────────────────────────────────────
+const COLOR_LABELS = { blue: 'Blå', red: 'Röd', green: 'Grön', orange: 'Orange', dark: 'Mörk' };
+const ICON_LABELS  = { '': 'Auto', BUS: 'Buss', METRO: 'Tunnelbana', TRAM: 'Spårvagn', TRAIN: 'Tåg', FERRY: 'Båt' };
+// Alla listor som hör ihop med hållplatsernas ordning (index i = hållplats i)
+const STOP_ARRAYS = { stops: '', stopNames: '', stopCoords: null, colors: 'blue', icons: '', walkStops: false, stopModes: [] };
+function normaliseStopArrays() {
+  const n = (editCfg.stops || []).length;
+  for (const [k, def] of Object.entries(STOP_ARRAYS)) {
+    if (!Array.isArray(editCfg[k])) editCfg[k] = [];
+    while (editCfg[k].length < n) editCfg[k].push(Array.isArray(def) ? [] : def);
+    editCfg[k].length = n;
+  }
+}
+function moveStop(from, to) {
+  const n = (editCfg.stops || []).length;
+  if (from === to || from < 0 || to < 0 || from >= n || to >= n) return;
+  normaliseStopArrays();
+  for (const k of Object.keys(STOP_ARRAYS)) editCfg[k].splice(to, 0, editCfg[k].splice(from, 1)[0]);
+  renderStops(); updateMapStopMarkers();
+}
+let dragStopSrc = null;
+function dragStopStart(e, i) {
+  dragStopSrc = i;
+  e.dataTransfer.effectAllowed = 'move';
+  try { e.dataTransfer.setData('text/plain', String(i)); e.dataTransfer.setDragImage(document.getElementById('stop-row-' + i), 20, 24); } catch (_) {}
+  setTimeout(() => { const r = document.getElementById('stop-row-' + i); if (r) r.classList.add('dragging'); }, 0);
+}
+function dragStopOver(e, i) {
+  if (dragStopSrc === null) return;
+  e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+  const r = document.getElementById('stop-row-' + i); if (r && i !== dragStopSrc) r.classList.add('drag-over');
+}
+function dragStopLeave(i) { const r = document.getElementById('stop-row-' + i); if (r) r.classList.remove('drag-over'); }
+function dragStopDrop(e, i) {
+  if (dragStopSrc === null) return;
+  e.preventDefault();
+  const from = dragStopSrc; dragStopSrc = null;
+  moveStop(from, i);
+}
+function dragStopEnd() {
+  dragStopSrc = null;
+  document.querySelectorAll('.stop-row').forEach(r => r.classList.remove('dragging', 'drag-over'));
+}
+function stopHandleKey(e, i) {
+  if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+  e.preventDefault();
+  const to = i + (e.key === 'ArrowUp' ? -1 : 1);
+  if (to < 0 || to >= editCfg.stops.length) return;
+  moveStop(i, to);
+  requestAnimationFrame(() => { const h2 = document.querySelector(`#stop-row-${to} .stop-handle`); if (h2) h2.focus(); });
+}
+
 function renderStops() {
   const list = document.getElementById('stops-list');
   const stops    = editCfg.stops     || [];
@@ -767,7 +971,11 @@ function renderStops() {
   const walkStops= editCfg.walkStops || [];
 
   list.innerHTML = stops.map((id, i) => `
-    <div class="stop-row" id="stop-row-${i}">
+    <div class="stop-row" id="stop-row-${i}" ondragover="dragStopOver(event,${i})" ondragleave="dragStopLeave(${i})" ondrop="dragStopDrop(event,${i})">
+      <div class="stop-handle" draggable="true" tabindex="0" role="button" aria-label="Flytta hållplats (dra, eller använd piltangenterna upp/ner)" title="Dra för att byta ordning"
+        ondragstart="dragStopStart(event,${i})" ondragend="dragStopEnd()" onkeydown="stopHandleKey(event,${i})">
+        <svg width="16" height="22" viewBox="0 0 16 22" fill="currentColor"><circle cx="4" cy="4" r="2"/><circle cx="12" cy="4" r="2"/><circle cx="4" cy="11" r="2"/><circle cx="12" cy="11" r="2"/><circle cx="4" cy="18" r="2"/><circle cx="12" cy="18" r="2"/></svg>
+      </div>
       <div>
         <div class="stop-search-wrap" id="stop-search-wrap-${i}">
           <svg class="stop-search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -782,15 +990,17 @@ function renderStops() {
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
           </span>
           <span class="stop-selected-name" id="stop-sel-name-${i}">${h(names[i]||id)}</span>
-          <span style="font-size:0.68rem;color:var(--text3);flex-shrink:0">${id}</span>
+          <span class="stop-modes" id="stop-sel-modes-${i}"></span>
+          <span id="stop-sel-id-${i}" style="font-size:0.68rem;color:var(--text3);flex-shrink:0">${id}</span>
           <button class="stop-clear" onclick="clearStop(${i})">✕</button>
         </div>
+        <div class="stop-mode-hint" id="stop-hint-${i}">Klicka på ett trafikslag för att dölja/visa det på kiosken.</div>
       </div>
       <select class="stop-color-sel" onchange="if(!editCfg.colors)editCfg.colors=[];editCfg.colors[${i}]=this.value">
-        ${['blue','red','green','orange','dark'].map(c=>`<option value="${c}" ${(colors[i]||'blue')===c?'selected':''}>${c.charAt(0).toUpperCase()+c.slice(1)}</option>`).join('')}
+        ${Object.entries(COLOR_LABELS).map(([c,l])=>`<option value="${c}" ${(colors[i]||'blue')===c?'selected':''}>${l}</option>`).join('')}
       </select>
       <select class="stop-icon-sel" onchange="if(!editCfg.icons)editCfg.icons=[];editCfg.icons[${i}]=this.value">
-        ${['','BUS','METRO','TRAM','TRAIN','FERRY'].map(ic=>`<option value="${ic}" ${(icons[i]||'')===ic?'selected':''}>${ic||'Auto'}</option>`).join('')}
+        ${Object.entries(ICON_LABELS).map(([ic,l])=>`<option value="${ic}" ${(icons[i]||'')===ic?'selected':''}>${l}</option>`).join('')}
       </select>
       <label class="walk-toggle" title="Visa gångtid på kiosken">
         <input type="checkbox" ${walkStops[i]?'checked':''} onchange="if(!editCfg.walkStops)editCfg.walkStops=[];editCfg.walkStops[${i}]=this.checked;updateMapStopMarkers()">
@@ -814,6 +1024,8 @@ function renderStops() {
     }
   });
   updateAddStopBtn();
+  fillSelModes();
+  updateTabCounts();
 }
 
 let stopSearchTimers = {};
@@ -840,20 +1052,18 @@ async function getStopCache() {
   if (_stopCache) return _stopCache;
   // Try localStorage first (valid 24h)
   try {
-    const cached = localStorage.getItem('sl_stops_cache');
+    const cached = localStorage.getItem('sl_stops_cache2');
     if (cached) {
       const { ts, data } = JSON.parse(cached);
       if (Date.now() - ts < 86400000) { _stopCache = data; return data; }
     }
   } catch(e) {}
-  // Fetch full list (~1.3 MB, one-time)
-  const PROXY = API + '/proxy';
-  const r = await fetch(PROXY + '?url=' + encodeURIComponent('https://transport.integration.sl.se/v1/sites?expand=false'));
-  const data = await r.json();
-  // Keep only relevant fields to save memory
-  const slim = data.map(s => ({ id: s.id, name: s.name, note: s.note || '', lat: s.lat, lon: s.lon }));
+  // Servern slår ihop SL:s hållplatser med trafikslag (m = METRO/TRAIN/TRAM/BUS/SHIP)
+  const r = await fetch(API + '/stop-index');
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const slim = await r.json();
   _stopCache = slim;
-  try { localStorage.setItem('sl_stops_cache', JSON.stringify({ ts: Date.now(), data: slim })); } catch(e) {}
+  try { localStorage.setItem('sl_stops_cache2', JSON.stringify({ ts: Date.now(), data: slim })); localStorage.removeItem('sl_stops_cache'); } catch(e) {}
   return slim;
 }
 
@@ -866,12 +1076,65 @@ async function doStopSearch(i, q) {
       const n = (s.name + ' ' + s.note).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
       return n.includes(ql);
     }).slice(0, 8);
-    renderStopDd(i, hits.map(s => ({ id: String(s.id), name: s.name + (s.note ? ` (${s.note})` : '') })), dd);
+    renderStopDd(i, hits.map(s => ({ id: String(s.id), name: s.name + (s.note ? ` (${s.note})` : ''), m: s.m || [] })), dd);
   } catch(e) {
     console.warn('Stop search error:', e.message);
     dd.innerHTML = `<div class="stop-dd-item" style="cursor:default;color:var(--text3)">Sökning misslyckades — kontrollera anslutning</div>`;
     dd.classList.add('open');
   }
+}
+
+const MODE_INFO = {
+  METRO: { label: 'Tunnelbana', icon: '<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M9 21l2-4M15 21l-2-4"/>' },
+  TRAIN: { label: 'Tåg',        icon: '<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M8 21l1.5-4M16 21l-1.5-4"/><circle cx="9" cy="14" r=".6"/><circle cx="15" cy="14" r=".6"/>' },
+  TRAM:  { label: 'Spårvagn',   icon: '<rect x="5" y="5" width="14" height="12" rx="2"/><path d="M5 11h14M9 21l1-4M15 21l-1-4M12 1v4"/>' },
+  BUS:   { label: 'Buss',       icon: '<rect x="4" y="4" width="16" height="13" rx="2"/><path d="M4 11h16M7 17v3M17 17v3"/><circle cx="8" cy="14" r=".6"/><circle cx="16" cy="14" r=".6"/>' },
+  SHIP:  { label: 'Båt',        icon: '<path d="M3 17c2 2 4 2 6 0 2 2 4 2 6 0 2 2 4 2 6 0M5 14l1-6h12l1 6M12 8V3"/>' },
+};
+function modeChips(m) {
+  if (!m || !m.length) return '';
+  return '<span class="stop-modes">' + m.map(k => MODE_INFO[k] ? `<span class="mode-chip ${k}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${MODE_INFO[k].icon}</svg>${MODE_INFO[k].label}</span>` : '').join('') + '</span>';
+}
+// Fyll i trafikslag på redan valda hållplatser (när listan finns)
+async function fillSelModes() {
+  const ids = editCfg && editCfg.stops;
+  if (!ids || !ids.some(Boolean)) return;
+  let all; try { all = await getStopCache(); } catch(e) { return; }
+  ids.forEach((id, i) => {
+    const el = document.getElementById(`stop-sel-modes-${i}`);
+    if (!el || !id) return;
+    const st = all.find(s => String(s.id) === String(id));
+    const modes = (st && st.m) || [];
+    const sel = getStopModes(i, modes);
+    const multi = modes.length > 1;
+    el.innerHTML = modes.map(k => !MODE_INFO[k] ? '' :
+      `<${multi ? 'button type="button"' : 'span'} class="mode-chip ${k}${multi && !sel.includes(k) ? ' off' : ''}"` +
+      (multi ? ` onclick="toggleStopMode(${i},'${k}')" title="${sel.includes(k) ? 'Visas – klicka för att dölja' : 'Dold – klicka för att visa'}" aria-pressed="${sel.includes(k)}"` : '') +
+      `><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${MODE_INFO[k].icon}</svg>${MODE_INFO[k].label}</${multi ? 'button' : 'span'}>`).join('');
+    const hint = document.getElementById(`stop-hint-${i}`);
+    if (hint) hint.classList.toggle('show', multi);
+  });
+}
+
+// Valda trafikslag för hållplats i (tom/saknad lista i config = alla)
+function getStopModes(i, all) {
+  const m = (editCfg.stopModes || [])[i];
+  const sel = Array.isArray(m) && m.length ? m.filter(k => all.includes(k)) : all.slice();
+  return sel.length ? sel : all.slice();
+}
+async function toggleStopMode(i, k) {
+  const all = await getStopCache();
+  const st = all.find(s => String(s.id) === String(editCfg.stops[i]));
+  const modes = (st && st.m) || [];
+  let sel = getStopModes(i, modes);
+  if (sel.includes(k)) {
+    if (sel.length === 1) { toast('Minst ett trafikslag måste vara valt', 'err'); return; }
+    sel = sel.filter(x => x !== k);
+  } else sel = modes.filter(x => sel.includes(x) || x === k);
+  if (!editCfg.stopModes) editCfg.stopModes = [];
+  while (editCfg.stopModes.length < editCfg.stops.length) editCfg.stopModes.push([]);
+  editCfg.stopModes[i] = sel.length === modes.length ? [] : sel;
+  fillSelModes();
 }
 
 function renderStopDd(i, stops, dd) {
@@ -882,10 +1145,8 @@ function renderStopDd(i, stops, dd) {
   }
   dd.innerHTML = stops.map(s => `
     <div class="stop-dd-item" onclick="pickStop(${i},'${s.id}','${h(s.name)}')">
-      <span style="color:var(--blue);display:flex">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-      </span>
       <span class="stop-dd-name">${h(s.name)}</span>
+      ${modeChips(s.m)}
       <span class="stop-dd-id">${s.id}</span>
     </div>`).join('');
   dd.classList.add('open');
@@ -897,6 +1158,7 @@ function pickStop(i, id, name) {
   if (!editCfg.stopCoords) editCfg.stopCoords = [];
   editCfg.stops[i]     = id;
   editCfg.stopNames[i] = name.split(' (')[0]; // strip note suffix
+  if (editCfg.stopModes) editCfg.stopModes[i] = [];
 
   // Save stop coords from cache for walk time + map
   const cached = _stopCache && _stopCache.find(s => String(s.id) === String(id));
@@ -912,8 +1174,9 @@ function pickStop(i, id, name) {
   if (sel)  sel.classList.add('show');
   if (selName) selName.textContent = editCfg.stopNames[i];
 
-  const idSpan = sel?.querySelector('span:nth-child(3)');
+  const idSpan = document.getElementById(`stop-sel-id-${i}`);
   if (idSpan) idSpan.textContent = id;
+  fillSelModes();
 
   const dd = document.getElementById(`stop-dd-${i}`);
   if (dd) dd.classList.remove('open');
@@ -925,6 +1188,7 @@ function pickStop(i, id, name) {
 function clearStop(i) {
   if (editCfg.stops) editCfg.stops[i] = '';
   if (editCfg.stopNames) editCfg.stopNames[i] = '';
+  if (editCfg.stopModes) editCfg.stopModes[i] = [];
   const wrap = document.getElementById(`stop-search-wrap-${i}`);
   const sel  = document.getElementById(`stop-sel-${i}`);
   if (wrap) { wrap.style.display = 'block'; wrap.querySelector('input').value = ''; }
@@ -963,11 +1227,9 @@ function addStop() {
 }
 
 function removeStop(i) {
-  editCfg.stops.splice(i, 1);
-  editCfg.stopNames.splice(i, 1);
-  if (editCfg.colors) editCfg.colors.splice(i, 1);
-  if (editCfg.icons)  editCfg.icons.splice(i, 1);
-  renderStops();
+  normaliseStopArrays();
+  for (const k of Object.keys(STOP_ARRAYS)) editCfg[k].splice(i, 1);
+  renderStops(); updateMapStopMarkers();
 }
 
 // Close dropdowns on outside click
@@ -1055,6 +1317,19 @@ function showLogoPreview(src, isColor) {
 }
 
 // Håller logotyp- och profilförhandsvisningarna i fas med formuläret
+// Widgetkort: grå och låsta när de är avstängda
+function updateWidgetCards() {
+  [['weather','cfg-showweather'],['hours','cfg-showhours'],['qr','cfg-showqr']].forEach(([k,id]) => {
+    const on = document.getElementById(id).checked;
+    const card = document.getElementById('wcard-' + k);
+    card.classList.toggle('off', !on);
+    card.querySelector('.wcard-state').textContent = on ? 'Visas' : 'Dold';
+    card.querySelectorAll('.wcard-body input, .wcard-body button').forEach(el => { el.disabled = !on; });
+  });
+}
+function updateHoursBox() { updateWidgetCards(); }
+function updateQrFields() { updateWidgetCards(); }
+
 function updateLogoPreview() {
   const img = document.getElementById('logo-preview-img');
   const isColor = document.getElementById('cfg-brandcolor').checked;
@@ -1087,7 +1362,7 @@ function removeLogo() {
 }
 
 // ── INFO TICKER ────────────────────────────────────────────
-function renderInfoList() {
+function renderInfoList() { updateTabCounts();
   const list = document.getElementById('info-list');
   if (!editInfo.length) {
     list.innerHTML = `<div style="text-align:center;color:var(--text3);padding:20px;background:var(--card);border:1px solid var(--border);border-radius:8px;font-size:0.82rem">Inga meddelanden ännu</div>`;
@@ -1154,6 +1429,12 @@ async function saveAll() {
       theme:      editCfg.theme || 'transit',
       qr:         document.getElementById('cfg-qr').value.trim(),
       qrlabel:    document.getElementById('cfg-qrlabel').value,
+      tickerPos:   (document.querySelector('input[name=cfg-tickerpos]:checked') || {}).value === 'bottom' ? 'bottom' : 'top',
+      showWeather: document.getElementById('cfg-showweather').checked,
+      showQr:      document.getElementById('cfg-showqr').checked,
+      showHours:   document.getElementById('cfg-showhours').checked,
+      hoursTitle:  document.getElementById('cfg-hourstitle').value.trim(),
+      hours: [0, 1, 2].map(k => ({ d: document.getElementById('cfg-hours-d' + k).value.trim(), t: document.getElementById('cfg-hours-t' + k).value.trim() })).filter(r => r.d || r.t),
       lat:        parseFloat(document.getElementById('cfg-lat').value)||59.3293,
       lon:        parseFloat(document.getElementById('cfg-lon').value)||18.0686,
       locationName: document.getElementById('cfg-location-search').value.trim() || editCfg.locationName || '',
