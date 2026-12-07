@@ -2,6 +2,33 @@
 
 Modulär infoskärm för storskärm - gjord tex för att köra på en Raspberry Pi i kioskläge. Stöder flera kiosker per server, var och en med egen branding, hållplatser och infobands-innehåll. För tex skyltfönster, företag eller andra som vill ha en skärm för att synliggöra avgångstider för närliggande SL-hållplatser. 
 
+## Skärmdumpar
+
+Alla bilder visar en påhittad demo-kiosk ("Café Demo"). Avgångarna är live-data från SL.
+
+### Kiosken – tre grafiska profiler
+
+| Transit | Modern | Bold |
+|---|---|---|
+| ![Transit](docs/screenshots/kiosk-transit.png) | ![Modern](docs/screenshots/kiosk-modern.png) | ![Bold](docs/screenshots/kiosk-bold.png) |
+
+### Admin
+
+| | |
+|---|---|
+| **Utseende** – profil, namn, färg och logotyp<br>![Utseende](docs/screenshots/admin-utseende.png) | **Hållplatser** – dra för att byta ordning, välj trafikslag per hållplats<br>![Hållplatser](docs/screenshots/admin-hallplatser.png) |
+| **Sök hållplats** – med trafikslag redan i träfflistan<br>![Sök](docs/screenshots/admin-sok-trafikslag.png) | **Widgets** – väder, öppettider och QR-kod, gråa när de är avstängda<br>![Widgets](docs/screenshots/admin-widgets.png) |
+| **Infobandet** – kan placeras överst eller nederst, eller stängas av<br>![Infobandet](docs/screenshots/admin-infobandet.png) | |
+
+## Funktioner
+
+- Upp till 4 hållplatser per kiosk, med färg, ikon och valfri gångtid; dra för att byta ordning
+- Trafikslag (tunnelbana, buss, spårvagn, tåg, båt) visas i sökningen, och för hållplatser med flera slag kan du välja vilka som ska visas
+- Tre grafiska profiler (Transit, Modern, Bold), egen bakgrundsfärg och stor logotyp
+- Widgets som kan slås av/på: väder (skalar med utrymmet), öppettider (rubrik + tre rader) och QR-kod
+- Infobandet kan ligga överst eller nederst, eller stängas av
+- Avgångsrader radbryts aldrig; kolumnerna skalar med tavlans bredd
+
 ## Innehåll
 
 ```
@@ -32,7 +59,7 @@ docker compose up -d
 | Variabel     | Beskrivning                          | Standard    |
 |--------------|--------------------------------------|-------------|
 | `TL_API_KEY` | API-nyckel från trafiklab.se         | —           |
-| `ADMIN_PW`   | Lösenord för admin-panelen           | `kiosk2024` |
+| `ADMIN_PW`   | Lösenord för admin-panelen (krävs, ingen standard) | —           |
 
 ## URLs
 
@@ -88,6 +115,17 @@ Varje kiosk lagras som en mapp i Docker-volymen `slkiosk-data`:
   "stopNames":  ["Skarpnäck T-bana", "Horisontvägen"],
   "colors":     ["blue", "red"],
   "icons":      ["METRO", "BUS"],
+  "stopModes":  [["METRO"], []],
+  "walkStops":  [true, false],
+  "theme":      "transit",
+  "hideBrandText": false,
+  "showWeather": true,
+  "showHours":   true,
+  "hoursTitle":  "Öppettider",
+  "hours":       [{ "d": "Mån–fre", "t": "10–18" }, { "d": "Lör", "t": "10–15" }],
+  "showQr":      true,
+  "showTicker":  true,
+  "tickerPos":   "top",
   "lat":        59.33,
   "lon":        18.06,
   "proxy":      "https://sltavla.soxbox.uk/api/proxy",
@@ -143,7 +181,8 @@ server {
 
 | Method | Path | Auth | Beskrivning |
 |--------|------|------|-------------|
-| GET | `/api/kiosks` | — | Lista alla kiosker |
+| GET | `/api/kiosks` | ✓ | Lista alla kiosker |
+| GET | `/api/stop-index` | — | Alla SL-hållplatser med trafikslag (cache 24 h) |
 | POST | `/api/kiosk` | ✓ | Skapa ny kiosk |
 | GET | `/api/kiosk/:slug/config` | — | Hämta config |
 | PUT | `/api/kiosk/:slug/config` | ✓ | Spara config |
