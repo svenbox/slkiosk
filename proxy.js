@@ -158,7 +158,7 @@ function checkHours(body) {
       if (!r || typeof r.d !== 'string' || typeof r.t !== 'string' || r.d.length > 40 || r.t.length > 40)
         throw new Error('Ogiltig rad i öppettider (max 40 tecken per fält)');
   }
-  for (const k of ['showWeather', 'showHours', 'showQr'])
+  for (const k of ['showWeather', 'showHours', 'showQr', 'showTicker'])
     if (body[k] !== undefined && typeof body[k] !== 'boolean') throw new Error(`${k} måste vara true/false`);
 }
 
@@ -177,6 +177,7 @@ function defaultConfig(slug) {
     showWeather: true,
     showHours:   false,
     showQr:      true,
+    showTicker:  true,
     hoursTitle:  'Öppettider',
     hours:       [],
     stops:       [],

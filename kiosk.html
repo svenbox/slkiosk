@@ -220,6 +220,11 @@ html.no-footer #app{grid-template-rows:calc(var(--topbar-h) + var(--logo-extra))
 html.ticker-bottom #ticker-row{order:9;}
 html.ticker-bottom #app{grid-template-rows:calc(var(--topbar-h) + var(--logo-extra)) 1fr var(--footer-h) calc(var(--ticker-h) + 2 * var(--gap));}
 html.ticker-bottom.no-footer #app{grid-template-rows:calc(var(--topbar-h) + var(--logo-extra)) 1fr calc(var(--ticker-h) + 2 * var(--gap));}
+/* Infobandet avstängt */
+html.no-ticker #ticker-row{display:none;}
+html.no-ticker #topbar{margin-bottom:var(--gap);}
+html.no-ticker #app, html.no-ticker.ticker-bottom #app{grid-template-rows:calc(var(--topbar-h) + var(--logo-extra)) 1fr var(--footer-h);}
+html.no-ticker.no-footer #app, html.no-ticker.ticker-bottom.no-footer #app{grid-template-rows:calc(var(--topbar-h) + var(--logo-extra)) 1fr;}
 html.no-footer #footer{display:none;}
 /* Väderwidgeten tappar prognosdagar när den blir smal i stället för att flyta ihop */
 .wm-det-l{white-space:nowrap;}
@@ -411,6 +416,7 @@ function applyConfig() {
   qrLabel.innerHTML = (CFG.qrlabel || 'Öppna i\nmobilen').replace(/\n/g, '<br>');
 
   root.classList.toggle('ticker-bottom', CFG.tickerPos === 'bottom');
+  root.classList.toggle('no-ticker', CFG.showTicker === false);
 
   // Moduler i sidfoten: väder, öppettider, QR-kod (äldre configs saknar fälten → väder + QR på)
   const showWeather = CFG.showWeather !== false;
@@ -608,6 +614,7 @@ async function fetchWeather(){
 
 // ── Ticker ─────────────────────────────────────────────────
 async function fetchTicker(){
+  if(CFG.showTicker===false)return;
   let items;
   try{
     const r=await fetch(`${API}/kiosk/${SLUG}/info?_=${Date.now()}`);

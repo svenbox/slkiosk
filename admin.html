@@ -657,9 +657,17 @@ button.mode-chip.off { background:#c3c8d0;color:#5b6470;text-decoration:line-thr
 
       <!-- TAB: TICKER -->
       <div class="tab-panel" id="tab-ticker">
-        <div style="font-size:0.82rem;color:var(--text3);margin-bottom:16px;line-height:1.6">
-          Meddelandena rullar i infobandet på kiosken. Dra för att ändra ordning. Kiosken uppdateras inom 5 minuter efter att du sparat.
-        </div>
+        <div class="wcard" id="wcard-ticker">
+          <div class="wcard-head">
+            <div class="wcard-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h16"/></svg></div>
+            <div class="wcard-text"><div class="wcard-title">Infobandet</div><div class="wcard-sub">Meddelanden som rullar på kiosken. Dra för att ändra ordning. Kiosken uppdateras inom 5 minuter efter att du sparat.</div></div>
+            <label class="sw wcard-sw">
+              <input type="checkbox" id="cfg-showticker" onchange="updateWidgetCards()">
+              <span class="sw-track"></span>
+              <span class="wcard-state"></span>
+            </label>
+          </div>
+          <div class="wcard-body">
         <div class="form-section" style="margin-bottom:20px">
           <label class="form-label">Placering av infobandet</label>
           <div class="seg">
@@ -677,6 +685,8 @@ button.mode-chip.off { background:#c3c8d0;color:#5b6470;text-decoration:line-thr
           <div class="preview-ticker">
             <div class="preview-tag">Aktuellt</div>
             <div class="preview-scroll"><div class="preview-inner" id="preview-inner"></div></div>
+          </div>
+        </div>
           </div>
         </div>
       </div>
@@ -836,6 +846,7 @@ async function openEdit(slug) {
   // Theme
   pickTheme(editCfg.theme || 'transit');
   document.getElementById('cfg-qr').value        = editCfg.qr         || '';
+  document.getElementById('cfg-showticker').checked = editCfg.showTicker !== false;
   document.querySelectorAll('input[name=cfg-tickerpos]').forEach(r => { r.checked = r.value === (editCfg.tickerPos === 'bottom' ? 'bottom' : 'top'); });
   document.getElementById('cfg-showweather').checked = editCfg.showWeather !== false;
   document.getElementById('cfg-showqr').checked      = editCfg.showQr !== false;
@@ -898,7 +909,8 @@ async function openEdit(slug) {
 function updateTabCounts() {
   const s = document.getElementById('tab-count-stops'), i = document.getElementById('tab-count-info');
   if (s) s.textContent = ((editCfg && editCfg.stops) || []).filter(Boolean).length;
-  if (i) i.textContent = (editInfo || []).length;
+  const tk = document.getElementById('cfg-showticker');
+  if (i) i.textContent = tk && !tk.checked ? 'Av' : (editInfo || []).length;
 }
 function switchTab(name) {
   updateTabCounts();
@@ -1319,13 +1331,14 @@ function showLogoPreview(src, isColor) {
 // Håller logotyp- och profilförhandsvisningarna i fas med formuläret
 // Widgetkort: grå och låsta när de är avstängda
 function updateWidgetCards() {
-  [['weather','cfg-showweather'],['hours','cfg-showhours'],['qr','cfg-showqr']].forEach(([k,id]) => {
+  [['weather','cfg-showweather'],['hours','cfg-showhours'],['qr','cfg-showqr'],['ticker','cfg-showticker']].forEach(([k,id]) => {
     const on = document.getElementById(id).checked;
     const card = document.getElementById('wcard-' + k);
     card.classList.toggle('off', !on);
     card.querySelector('.wcard-state').textContent = on ? 'Visas' : 'Dold';
-    card.querySelectorAll('.wcard-body input, .wcard-body button').forEach(el => { el.disabled = !on; });
+    card.querySelectorAll('.wcard-body input, .wcard-body button, .wcard-body textarea, .wcard-body select').forEach(el => { el.disabled = !on; });
   });
+  updateTabCounts();
 }
 function updateHoursBox() { updateWidgetCards(); }
 function updateQrFields() { updateWidgetCards(); }
@@ -1362,7 +1375,7 @@ function removeLogo() {
 }
 
 // ── INFO TICKER ────────────────────────────────────────────
-function renderInfoList() { updateTabCounts();
+function renderInfoList() { queueMicrotask(() => { if (document.getElementById("cfg-showticker")) updateWidgetCards(); });
   const list = document.getElementById('info-list');
   if (!editInfo.length) {
     list.innerHTML = `<div style="text-align:center;color:var(--text3);padding:20px;background:var(--card);border:1px solid var(--border);border-radius:8px;font-size:0.82rem">Inga meddelanden ännu</div>`;
@@ -1430,6 +1443,7 @@ async function saveAll() {
       qr:         document.getElementById('cfg-qr').value.trim(),
       qrlabel:    document.getElementById('cfg-qrlabel').value,
       tickerPos:   (document.querySelector('input[name=cfg-tickerpos]:checked') || {}).value === 'bottom' ? 'bottom' : 'top',
+      showTicker:  document.getElementById('cfg-showticker').checked,
       showWeather: document.getElementById('cfg-showweather').checked,
       showQr:      document.getElementById('cfg-showqr').checked,
       showHours:   document.getElementById('cfg-showhours').checked,
