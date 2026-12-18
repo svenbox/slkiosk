@@ -181,6 +181,21 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:1
 button.mode-chip { border:none;cursor:pointer;font-family:inherit;transition:opacity .12s,filter .12s; }
 button.mode-chip:hover { filter:brightness(1.12); }
 button.mode-chip:focus-visible { outline:2px solid var(--blue);outline-offset:2px; }
+/* Linjeval per hållplats */
+.stop-lines { display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;font-size:0.75rem;color:var(--text2); }
+.ln-badge { flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:20px;padding:0 6px;border-radius:4px;color:#fff;font-weight:700;font-size:0.72rem; }
+.stop-lines .ln-btn { border:1px solid var(--border);background:transparent;color:var(--blue);border-radius:6px;padding:3px 9px;font:inherit;font-weight:600;cursor:pointer; }
+.line-picker { margin-top:8px;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--bg2, rgba(127,127,127,.06)); }
+.line-picker .lp-sec { font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--text3);margin:8px 0 4px; }
+.line-picker .lp-sec:first-child { margin-top:0; }
+.line-picker .lp-list { display:flex;flex-direction:column;gap:4px; }
+.line-picker .lp-item { display:flex;align-items:center;gap:8px;text-align:left;width:100%;border:1px solid var(--border);background:var(--card, transparent);color:var(--text);border-radius:8px;padding:6px 8px;font:inherit;font-size:0.8rem;cursor:pointer; }
+.line-picker .lp-item.sel { border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue); }
+.line-picker .lp-item .lp-txt { flex:1;min-width:0; }
+.line-picker .lp-item small { display:block;color:var(--text3);font-size:0.7rem; }
+.line-picker .lp-item .lp-chk { width:18px;height:18px;border-radius:50%;border:2px solid var(--border);flex-shrink:0; }
+.line-picker .lp-item.sel .lp-chk { background:var(--blue);border-color:var(--blue);box-shadow:inset 0 0 0 3px var(--card, #fff); }
+.line-picker .lp-foot { display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:10px;font-size:0.72rem;color:var(--text3); }
 button.mode-chip.off { background:#c3c8d0;color:#5b6470;text-decoration:line-through;opacity:.85; }
 .stop-mode-hint { font-size:0.72rem;color:var(--text3);margin-top:4px;display:none; }
 .stop-mode-hint.show { display:block; }
@@ -969,7 +984,8 @@ function switchTab(name) {
 const COLOR_LABELS = { blue: 'Blå', red: 'Röd', green: 'Grön', orange: 'Orange', dark: 'Mörk' };
 const ICON_LABELS  = { '': 'Auto', BUS: 'Buss', METRO: 'Tunnelbana', TRAM: 'Spårvagn', TRAIN: 'Tåg', FERRY: 'Båt' };
 // Alla listor som hör ihop med hållplatsernas ordning (index i = hållplats i)
-const STOP_ARRAYS = { stops: '', stopNames: '', stopCoords: null, colors: 'blue', icons: '', walkStops: false, stopModes: [] };
+let linePickOpen = -1;   // vilken hållplats linjevalet är öppet för (-1 = inget)
+const STOP_ARRAYS = { stops: '', stopNames: '', stopCoords: null, colors: 'blue', icons: '', walkStops: false, stopModes: [], stopLines: [] };
 function normaliseStopArrays() {
   const n = (editCfg.stops || []).length;
   for (const [k, def] of Object.entries(STOP_ARRAYS)) {
@@ -983,6 +999,7 @@ function moveStop(from, to) {
   if (from === to || from < 0 || to < 0 || from >= n || to >= n) return;
   normaliseStopArrays();
   for (const k of Object.keys(STOP_ARRAYS)) editCfg[k].splice(to, 0, editCfg[k].splice(from, 1)[0]);
+  linePickOpen = -1;
   renderStops(); updateMapStopMarkers();
 }
 let dragStopSrc = null;
@@ -1050,6 +1067,8 @@ function renderStops() {
           <button class="stop-clear" onclick="clearStop(${i})">✕</button>
         </div>
         <div class="stop-mode-hint" id="stop-hint-${i}">Klicka på ett trafikslag för att dölja/visa det på kiosken.</div>
+        <div class="stop-lines" id="stop-lines-${i}"></div>
+        <div id="line-picker-${i}"></div>
       </div>
       <select class="stop-color-sel" onchange="if(!editCfg.colors)editCfg.colors=[];editCfg.colors[${i}]=this.value">
         ${Object.entries(COLOR_LABELS).map(([c,l])=>`<option value="${c}" ${(colors[i]||'blue')===c?'selected':''}>${l}</option>`).join('')}
@@ -1080,6 +1099,7 @@ function renderStops() {
   });
   updateAddStopBtn();
   fillSelModes();
+  stops.forEach((_, i) => renderStopLines(i));
   updateTabCounts();
 }
 
@@ -1192,6 +1212,134 @@ async function toggleStopMode(i, k) {
   fillSelModes();
 }
 
+// ── LINJEVAL (som i sthlm_resa: linje + färdriktning per hållplats) ──
+// editCfg.stopLines[i] = [{ line, dc, dirs, mode, label }]; tom lista = alla linjer.
+const _lineDeps = {};   // hållplats-id -> { ts, deps }
+const LINE_BG = { METRO: '#0a7d3b', BUS: '#1f5fa8', TRAM: '#8a5a2b', TRAIN: '#c2185b', SHIP: '#00758a', FERRY: '#00758a' };
+const MODE_ORDER = ['METRO', 'TRAIN', 'TRAM', 'BUS', 'SHIP', 'FERRY'];
+const MODE_NAMES = { METRO: 'Tunnelbana', TRAIN: 'Pendeltåg och tåg', TRAM: 'Spårväg', BUS: 'Buss', SHIP: 'Båt', FERRY: 'Båt' };
+const normMode = m => { const u = String(m || 'BUS').toUpperCase(); return ['FERRY', 'SHIP', 'BOAT', 'WATER'].includes(u) ? 'SHIP' : u; };
+const lineBadge = (line, mode) => `<span class="ln-badge" style="background:${LINE_BG[normMode(mode)] || '#444'}">${h(line)}</span>`;
+const selKey = f => `${f.line}|${f.dc ? 'dc' + f.dc : (f.dirs || [])[0] || ''}`;
+
+function getStopLines(i) { const a = (editCfg.stopLines || [])[i]; return Array.isArray(a) ? a : []; }
+function setStopLines(i, arr) {
+  normaliseStopArrays();
+  editCfg.stopLines[i] = arr;
+}
+
+// Samma källa som kiosken: Trafiklab för 9-siffriga id, annars SL (som har riktningskod).
+async function fetchLineDeps(id) {
+  const c = _lineDeps[id];
+  if (c && Date.now() - c.ts < 60000) return c.deps;
+  const prox = u => fetch(API + '/proxy?url=' + encodeURIComponent(u)).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+  let deps = null;
+  if (/^\d{9}$/.test(String(id))) {
+    try {
+      const d = await prox(`https://realtime-api.trafiklab.se/v1/departures/${id}`);
+      deps = (d.departures || []).map(x => ({ line: x.route?.designation || x.route?.name || '?', dest: x.route?.direction || x.destination || '–',
+        mode: normMode(x.route?.transport_mode), dc: '', plat: x.stop_point?.designation || '' }));
+    } catch (e) { deps = null; }
+  }
+  if (!deps) {
+    const d = await prox(`https://transport.integration.sl.se/v1/sites/${id}/departures`);
+    deps = (d.departures || []).map(x => ({ line: x.line?.designation || x.line?.name || '?', dest: x.destination || x.direction || '–',
+      mode: normMode(x.line?.transport_mode), dc: x.direction_code != null ? String(x.direction_code) : '', plat: x.stop_point?.designation || '' }));
+  }
+  _lineDeps[id] = { ts: Date.now(), deps };
+  return deps;
+}
+
+// Grupperar avgångarna per linje och färdriktning ("17 mot Skarpnäck"). Utan riktningskod: per slutstation.
+function lineCombos(deps, selected) {
+  const map = new Map();
+  for (const x of deps) {
+    const k = x.dc ? `${x.line}|dc${x.dc}` : `${x.line}|${x.dest}`;
+    if (!map.has(k)) map.set(k, { line: x.line, dc: x.dc || '', mode: x.mode, dirs: new Map(), plats: new Set() });
+    const c = map.get(k);
+    c.dirs.set(x.dest, (c.dirs.get(x.dest) || 0) + 1);
+    if (x.plat) c.plats.add(x.plat);
+  }
+  const out = [...map.values()].map(c => {
+    const dirs = [...c.dirs.entries()].sort((a, b) => b[1] - a[1]).map(e => e[0]);
+    return { line: c.line, dc: c.dc, mode: c.mode, dirs, label: dirs[0] || '', plats: [...c.plats].sort() };
+  });
+  // Valda linjer som inte går just nu ska ändå synas (och kunna väljas bort).
+  for (const f of selected) if (!out.some(c => selKey(c) === selKey(f) || (c.line === f.line && c.dc && c.dc === f.dc)))
+    out.push({ line: f.line, dc: f.dc || '', mode: normMode(f.mode), dirs: f.dirs || [], label: f.label || (f.dirs || [])[0] || '', plats: [], absent: true });
+  return out.sort((a, b) => (MODE_ORDER.indexOf(a.mode) + 1 || 99) - (MODE_ORDER.indexOf(b.mode) + 1 || 99) ||
+    (parseInt(a.line, 10) || 0) - (parseInt(b.line, 10) || 0) || a.line.localeCompare(b.line) || a.label.localeCompare(b.label, 'sv'));
+}
+const isSel = (sel, c) => sel.some(f => f.line === c.line && (f.dc && c.dc ? f.dc === c.dc : selKey(f) === selKey(c)));
+
+function renderStopLines(i) {
+  const el = document.getElementById(`stop-lines-${i}`);
+  const pk = document.getElementById(`line-picker-${i}`);
+  if (!el) return;
+  const id = (editCfg.stops || [])[i];
+  if (!id) { el.innerHTML = ''; if (pk) pk.innerHTML = ''; return; }
+  const sel = getStopLines(i);
+  el.innerHTML = 'Linjer: ' + (sel.length
+    ? sel.map(f => `${lineBadge(f.line, f.mode)}<span>${f.label ? 'mot ' + h(f.label) : ''}</span>`).join(' ')
+    : '<b>alla</b>') +
+    ` <button type="button" class="ln-btn" onclick="toggleLinePicker(${i})">${linePickOpen === i ? 'Stäng' : (sel.length ? 'Ändra' : 'Välj linjer')}</button>`;
+  if (pk && linePickOpen !== i) pk.innerHTML = '';
+}
+
+async function toggleLinePicker(i) {
+  const prev = linePickOpen;
+  linePickOpen = linePickOpen === i ? -1 : i;
+  if (prev >= 0 && prev !== i) renderStopLines(prev);
+  renderStopLines(i);
+  if (linePickOpen === i) await drawLinePicker(i, true);
+}
+
+async function drawLinePicker(i, load) {
+  const pk = document.getElementById(`line-picker-${i}`);
+  if (!pk || linePickOpen !== i) return;
+  const id = editCfg.stops[i];
+  let deps;
+  if (load) pk.innerHTML = '<div class="line-picker"><div class="lp-foot">Hämtar linjer …</div></div>';
+  try { deps = await fetchLineDeps(id); }
+  catch (e) { pk.innerHTML = `<div class="line-picker"><div class="lp-foot">Kunde inte hämta avgångar: ${h(e.message)}</div></div>`; return; }
+  if (linePickOpen !== i) return;
+  const sel = getStopLines(i);
+  const combos = lineCombos(deps, sel);
+  window._lpCombos = window._lpCombos || {};
+  window._lpCombos[i] = combos;
+  let html = '<div class="line-picker">', last = null;
+  if (!combos.length) html += '<div class="lp-foot">Inga avgångar från hållplatsen just nu. Försök igen senare.</div>';
+  combos.forEach((c, k) => {
+    if (c.mode !== last) { html += `${last ? '</div>' : ''}<div class="lp-sec">${h(MODE_NAMES[c.mode] || c.mode)}</div><div class="lp-list">`; last = c.mode; }
+    const other = c.dirs.slice(1, 3).map(h).join(', ');
+    const small = [c.plats.length ? `${c.mode === 'TRAIN' ? 'Spår' : c.mode === 'BUS' ? 'Läge' : 'Plattform'} ${h(c.plats.join(', '))}` : '',
+      other ? `även ${other}` : '', c.absent ? 'går inte just nu' : ''].filter(Boolean).join(' · ');
+    html += `<button type="button" class="lp-item${isSel(sel, c) ? ' sel' : ''}" onclick="toggleLine(${i},${k})">${lineBadge(c.line, c.mode)}` +
+      `<span class="lp-txt"><b>mot ${h(c.label || '–')}</b>${small ? `<small>${small}</small>` : ''}</span><span class="lp-chk"></span></button>`;
+  });
+  if (last) html += '</div>';
+  html += `<div class="lp-foot"><span>${sel.length ? `${sel.length} valda. Bara de visas på kiosken.` : 'Inget valt: kiosken visar alla linjer.'}</span>` +
+    `<span>${sel.length ? `<button type="button" class="ln-btn" onclick="clearLines(${i})">Visa alla linjer</button> ` : ''}` +
+    `<button type="button" class="ln-btn" onclick="toggleLinePicker(${i})">Klar</button></span></div></div>`;
+  pk.innerHTML = html;
+}
+
+function toggleLine(i, k) {
+  const c = (window._lpCombos || {})[i]?.[k];
+  if (!c) return;
+  let sel = getStopLines(i).slice();
+  if (isSel(sel, c)) sel = sel.filter(f => !(f.line === c.line && (f.dc && c.dc ? f.dc === c.dc : selKey(f) === selKey(c))));
+  else {
+    const f = { line: c.line, mode: c.mode, label: c.label.slice(0, 80), dirs: c.dirs.slice(0, 20).map(d => d.slice(0, 80)) };
+    if (c.dc) f.dc = c.dc;
+    sel.push(f);
+  }
+  setStopLines(i, sel);
+  renderStopLines(i);
+  drawLinePicker(i, false);
+}
+function clearLines(i) { setStopLines(i, []); renderStopLines(i); drawLinePicker(i, false); }
+
 function renderStopDd(i, stops, dd) {
   if (!stops.length) {
     dd.innerHTML = `<div class="stop-dd-item" style="cursor:default;color:var(--text3)">Inga hållplatser hittades</div>`;
@@ -1214,6 +1362,9 @@ function pickStop(i, id, name) {
   editCfg.stops[i]     = id;
   editCfg.stopNames[i] = name.split(' (')[0]; // strip note suffix
   if (editCfg.stopModes) editCfg.stopModes[i] = [];
+  if (editCfg.stopLines) editCfg.stopLines[i] = [];
+  if (linePickOpen === i) linePickOpen = -1;
+  renderStopLines(i);
 
   // Save stop coords from cache for walk time + map
   const cached = _stopCache && _stopCache.find(s => String(s.id) === String(id));
@@ -1244,6 +1395,9 @@ function clearStop(i) {
   if (editCfg.stops) editCfg.stops[i] = '';
   if (editCfg.stopNames) editCfg.stopNames[i] = '';
   if (editCfg.stopModes) editCfg.stopModes[i] = [];
+  if (editCfg.stopLines) editCfg.stopLines[i] = [];
+  if (linePickOpen === i) linePickOpen = -1;
+  renderStopLines(i);
   const wrap = document.getElementById(`stop-search-wrap-${i}`);
   const sel  = document.getElementById(`stop-sel-${i}`);
   if (wrap) { wrap.style.display = 'block'; wrap.querySelector('input').value = ''; }

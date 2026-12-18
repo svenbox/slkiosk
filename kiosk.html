@@ -471,8 +471,8 @@ async function fetchDeps(id) {
   const proxyBase = API+'/proxy';
   const tlUrl = proxyBase+'?url='+encodeURIComponent(`https://realtime-api.trafiklab.se/v1/departures/${id}`);
   const slUrl = proxyBase+'?url='+encodeURIComponent(`https://transport.integration.sl.se/v1/sites/${id}/departures`);
-  const map_tl=d=>(d.departures||[]).map(x=>({line:x.route?.designation||x.route?.name||'?',dest:x.route?.direction||x.destination||'–',mode:nm(x.route?.transport_mode),scheduled:x.scheduled,realtime:x.realtime,canceled:!!x.canceled,platform:x.stop_point?.designation||''}));
-  const map_sl=d=>(d.departures||[]).map(x=>({line:x.line?.designation||x.line?.name||'?',dest:x.destination||x.direction||'–',mode:nm(x.line?.transport_mode),scheduled:x.scheduled||x.time_tabled_date_time,realtime:x.expected||x.realtime||x.estimated_date_time,canceled:x.state==='CANCELLED',platform:x.stop_point?.designation||''}));
+  const map_tl=d=>(d.departures||[]).map(x=>({line:x.route?.designation||x.route?.name||'?',dest:x.route?.direction||x.destination||'–',mode:nm(x.route?.transport_mode),scheduled:x.scheduled,realtime:x.realtime,canceled:!!x.canceled,platform:x.stop_point?.designation||'',dc:''}));
+  const map_sl=d=>(d.departures||[]).map(x=>({line:x.line?.designation||x.line?.name||'?',dest:x.destination||x.direction||'–',mode:nm(x.line?.transport_mode),scheduled:x.scheduled||x.time_tabled_date_time,realtime:x.expected||x.realtime||x.estimated_date_time,canceled:x.state==='CANCELLED',platform:x.stop_point?.designation||'',dc:x.direction_code!=null?String(x.direction_code):''}));
   try{
     // Trafiklab kräver 9-siffrigt rikshållplats-ID. SL:s korta site-ID (t.ex. 9140) ger alltid 404 där,
     // så de går direkt mot SL istället för att slösa ett anrop per hållplats och uppdatering.
@@ -485,6 +485,11 @@ async function fetchDeps(id) {
     if(c&&Date.now()-c.ts<STALE_MAX_MS) return {data:c.data,ts:c.ts,stale:true};
     throw e;
   }
+}
+
+// ── Linjeval: linje + färdriktning (SL:s direction_code); utan kod jämförs slutstationen ──
+function lineMatch(filters,d){
+  return filters.some(f=>String(f.line)===String(d.line)&&(f.dc&&d.dc?String(f.dc)===String(d.dc):(!Array.isArray(f.dirs)||!f.dirs.length||f.dirs.includes(d.dest))));
 }
 
 // ── Walk time (haversine) ──────────────────────────────────
@@ -546,6 +551,9 @@ async function refresh(i) {
     // Hållplatser med flera trafikslag (t.ex. T-bana + buss): visa bara de valda
     const mf=(CFG.stopModes||[])[i], modeSet=Array.isArray(mf)&&mf.length?new Set(mf.map(m=>m==='SHIP'?'FERRY':m)):null;
     if(modeSet)deps=deps.filter(d=>modeSet.has(d.mode));
+    // Valda linjer (och riktningar) för hållplatsen; tom lista = alla
+    const lf=(CFG.stopLines||[])[i];
+    if(Array.isArray(lf)&&lf.length)deps=deps.filter(d=>lineMatch(lf,d));
     const forcedIcon=CFG.icons[i]||null;
     if(!forcedIcon){const mc={};deps.forEach(d=>{mc[d.mode]=(mc[d.mode]||0)+1;});const dom=Object.keys(mc).sort((a,b)=>mc[b]-mc[a])[0]||(modeSet&&modeSet.size===1?[...modeSet][0]:'BUS');const ie=document.getElementById('dhi-'+i);if(ie)ie.innerHTML=modeIcon(dom,48);}
     // Subtitle: walk time instead of transport mode

@@ -175,6 +175,17 @@ function checkStops(body) {
         !body.stopModes.every(a => Array.isArray(a) && a.length <= ok.length && a.every(m => ok.includes(m))))
       throw new Error('Ogiltigt värde för stopModes');
   }
+  // stopLines[i] = vilka linjer (och färdriktningar) som visas för hållplats i (tom lista = alla)
+  // Varje val: { line, dc (SL:s riktningskod, valfri), dirs (slutstationer, valfri), mode, label }
+  if (body && body.stopLines !== undefined) {
+    const str = (v, n) => v === undefined || (typeof v === 'string' && v.length <= n);
+    const okSel = f => f && typeof f === 'object' && typeof f.line === 'string' && /^[\p{L}\p{N} -]{1,12}$/u.test(f.line) &&
+      (f.dc === undefined || f.dc === '' || /^\d{1,2}$/.test(String(f.dc))) && str(f.mode, 10) && str(f.label, 80) &&
+      (f.dirs === undefined || (Array.isArray(f.dirs) && f.dirs.length <= 20 && f.dirs.every(d => typeof d === 'string' && d.length <= 80)));
+    if (!Array.isArray(body.stopLines) || body.stopLines.length > MAX_STOPS ||
+        !body.stopLines.every(a => Array.isArray(a) && a.length <= 60 && a.every(okSel)))
+      throw new Error('Ogiltigt värde för stopLines');
+  }
 }
 
 // Öppettider: rubrik + högst 3 rader {d: dag, t: tid}

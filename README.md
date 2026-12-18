@@ -24,6 +24,7 @@ Alla bilder visar en påhittad demo-kiosk ("Café Demo"). Avgångarna är live-d
 
 - Upp till 4 hållplatser per kiosk, med färg, ikon och valfri gångtid; dra för att byta ordning
 - Trafikslag (tunnelbana, buss, spårvagn, tåg, båt) visas i sökningen, och för hållplatser med flera slag kan du välja vilka som ska visas
+- **Välj linjer** per hållplats, med färdriktning (som i sthlm_resa): "17 mot Skarpnäck" men inte "17 mot Åkeshov". Listan bygger på avgångarna just nu, grupperad per trafikslag med plattform/läge. Inget val = alla linjer
 - Tre grafiska profiler (Transit, Modern, Bold), egen bakgrundsfärg och stor logotyp
 - Widgets som kan slås av/på: väder (skalar med utrymmet), öppettider (rubrik + tre rader) och QR-kod
 - Infobandet kan ligga överst eller nederst, eller stängas av
@@ -127,6 +128,7 @@ Varje kiosk lagras som en mapp i Docker-volymen `slkiosk-data`:
   "colors":     ["blue", "red"],
   "icons":      ["METRO", "BUS"],
   "stopModes":  [["METRO"], []],
+  "stopLines":  [[{ "line": "17", "dc": "2", "mode": "METRO", "label": "Skarpnäck", "dirs": ["Skarpnäck"] }], []],
   "walkStops":  [true, false],
   "theme":      "transit",
   "hideBrandText": false,
@@ -217,3 +219,7 @@ Auth = `X-Admin-Password`-header med `ADMIN_PW` (admin) eller en kundnyckel. ✓
 | Flera instanser | Per användare | Per slug/organisation |
 | Branding | Nej | Ja — logotyp, färg, QR |
 | Infobandet | Nej | Ja — redigerbart via admin |
+
+### Linjeval (`stopLines`)
+
+`stopLines[i]` är listan med valda linjer för hållplats `i` (tom eller saknad = alla linjer). Varje val har `line`, och oftast `dc`: SL:s riktningskod, 1 eller 2. Den håller isär "17 mot Skarpnäck" och "17 mot Åkeshov" även när slutstationen varierar. Saknar avgången riktningskod (Trafiklab-id) jämförs slutstationen mot `dirs`. `label` är den vanligaste slutstationen och visas i admin. Filtret används efter `stopModes`. Samma regel används av e-ink-tavlans `departures`-widget.
