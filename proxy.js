@@ -342,6 +342,7 @@ async function handleProxy(req, res, parsed) {
   }
 
   if (result.status === 200) {
+    rememberFromProxy(target.pathname, route, result.body);
     proxyCache.set(cacheKey, { good: result, bad: null });
     if (proxyCache.size > PROXY_CACHE_MAX) proxyCache.delete(proxyCache.keys().next().value);
     return sendProxied(res, result, 'MISS');
@@ -349,6 +350,109 @@ async function handleProxy(req, res, parsed) {
   console.warn(`[proxy] ${route.host}${target.pathname} ← ${result.status}`);
   proxyCache.set(cacheKey, { good: entry.good || null, bad: result });
   return staleOk(entry) ? sendProxied(res, entry.good, 'STALE') : sendProxied(res, result, 'ERR');
+}
+
+// ── Linjer per hållplats (för linjevalet i admin) ──────────
+// Tre källor, så att alla linjer går att välja även när de inte går just nu:
+//  1. SL:s avgångar 20 timmar framåt (forecast=1200), cache 6 h
+//  2. minnet: linjer som setts vid hållplatsen i kioskernas egna anrop (sparas 90 dygn)
+//  3. manuellt tillagda linjer (i admin)
+const LINES_DIR = path.join(path.dirname(DATA_DIR), 'stoplines');
+const LINES_KEEP_MS = 90 * 24 * 3600_000;
+const LINES_TTL = 6 * 3600_000;
+const stopLinesCache = new Map();          // id -> { ts, deps }
+let knownStops = { ts: 0, set: new Set() };
+
+// Bara hållplatser som finns i någon kiosk minns (annars kan vem som helst fylla disken).
+function configuredStops() {
+  if (Date.now() - knownStops.ts < 5 * 60_000) return knownStops.set;
+  const set = new Set();
+  for (const k of listKiosks()) (readJSON(path.join(DATA_DIR, k.slug, 'config.json'), {}).stops || []).forEach(x => set.add(String(x)));
+  knownStops = { ts: Date.now(), set };
+  return set;
+}
+const normMode = m => { const u = String(m || 'BUS').toUpperCase(); return ['FERRY', 'SHIP', 'BOAT', 'WATER'].includes(u) ? 'SHIP' : u; };
+const clip = (v, n) => String(v == null ? '' : v).slice(0, n);
+
+function depsFromSL(data) {
+  return (data.departures || []).map(x => ({ line: clip(x.line?.designation || x.line?.name, 12), mode: normMode(x.line?.transport_mode),
+    dc: x.direction_code != null ? clip(x.direction_code, 2) : '', dest: clip(x.destination || x.direction, 80), plat: clip(x.stop_point?.designation, 10) }))
+    .filter(d => d.line);
+}
+function depsFromTL(data) {
+  return (data.departures || []).map(x => ({ line: clip(x.route?.designation || x.route?.name, 12), mode: normMode(x.route?.transport_mode),
+    dc: '', dest: clip(x.route?.direction || x.destination, 80), plat: clip(x.stop_point?.designation, 10) }))
+    .filter(d => d.line);
+}
+
+function rememberLines(id, deps) {
+  if (!deps.length || !configuredStops().has(String(id))) return;
+  const file = path.join(LINES_DIR, `${id}.json`);
+  const hist = readJSON(file, {});
+  const now = Date.now();
+  let changed = false;
+  for (const d of deps) {
+    const k = `${d.line}|${d.dc}|${d.dest}`;
+    const e = hist[k];
+    if (!e) { hist[k] = { line: d.line, dc: d.dc, mode: d.mode, dest: d.dest, plats: d.plat ? [d.plat] : [], seen: now }; changed = true; continue; }
+    if (d.plat && !e.plats.includes(d.plat) && e.plats.length < 6) { e.plats.push(d.plat); changed = true; }
+    if (now - e.seen > 3600_000) { e.seen = now; changed = true; }   // skriv högst en gång i timmen per linje
+  }
+  for (const [k, e] of Object.entries(hist)) if (now - e.seen > LINES_KEEP_MS) { delete hist[k]; changed = true; }
+  const keys = Object.keys(hist);
+  if (keys.length > 400) { keys.sort((a, b) => hist[a].seen - hist[b].seen).slice(0, keys.length - 400).forEach(k => delete hist[k]); }
+  if (!changed) return;
+  try { fs.mkdirSync(LINES_DIR, { recursive: true }); writeJSON(file, hist); } catch (e) { console.warn('[stoplines]', e.message); }
+}
+
+function rememberFromProxy(pathname, route, body) {
+  try {
+    let m = pathname.match(/^\/v1\/sites\/(\d{1,9})\/departures$/);
+    if (m && route.host === 'transport.integration.sl.se') return rememberLines(m[1], depsFromSL(JSON.parse(body)));
+    m = pathname.match(/^\/v1\/departures\/(\d{9})$/);
+    if (m && route.host === 'realtime-api.trafiklab.se') return rememberLines(m[1], depsFromTL(JSON.parse(body)));
+  } catch (e) { /* trasigt svar: inget att minnas */ }
+}
+
+async function handleStopLines(req, res, id) {
+  if (req.method !== 'GET') return json(res, 405, { error: 'Endast GET' });
+  if (!/^\d{1,9}$/.test(id)) return json(res, 400, { error: 'Ogiltigt hållplats-id' });
+  if (!proxyLimiter.take(clientIp(req))) return json(res, 429, { error: 'För många anrop' }, { 'Retry-After': '60' });
+  let c = stopLinesCache.get(id);
+  if (!c || Date.now() - c.ts > LINES_TTL) {
+    let deps = [];
+    try {
+      if (/^\d{9}$/.test(id) && TL_KEY) {
+        const u = new URL(`https://realtime-api.trafiklab.se/v1/departures/${id}`); u.searchParams.set('key', TL_KEY);
+        const r = await fetchUpstream({}, u);
+        if (r.status === 200) deps = depsFromTL(JSON.parse(r.body));
+      } else {
+        const r = await fetchUpstream({}, new URL(`${SL_BASE}/sites/${id}/departures?forecast=1200`));
+        if (r.status === 200) deps = depsFromSL(JSON.parse(r.body));
+      }
+    } catch (e) { console.warn('[stoplines]', id, e.message); }
+    c = { ts: Date.now(), deps };
+    stopLinesCache.set(id, c);
+    if (stopLinesCache.size > 300) stopLinesCache.delete(stopLinesCache.keys().next().value);
+    rememberLines(id, deps);
+  }
+  // Slå ihop prognos och minne per linje + färdriktning (utan riktningskod: per slutstation).
+  const groups = new Map();
+  const add = (d, src, seen) => {
+    const k = d.dc ? `${d.line}|dc${d.dc}` : `${d.line}|${d.dest}`;
+    if (!groups.has(k)) groups.set(k, { line: d.line, dc: d.dc || '', mode: d.mode, dirs: new Map(), plats: new Set(), upcoming: false, lastSeen: 0 });
+    const g = groups.get(k);
+    if (d.dest) g.dirs.set(d.dest, (g.dirs.get(d.dest) || 0) + (src === 'now' ? 2 : 1));
+    (d.plats || (d.plat ? [d.plat] : [])).forEach(p => g.plats.add(p));
+    if (src === 'now') g.upcoming = true;
+    g.lastSeen = Math.max(g.lastSeen, seen || 0);
+  };
+  c.deps.forEach(d => add(d, 'now', c.ts));
+  const now = Date.now();
+  Object.values(readJSON(path.join(LINES_DIR, `${id}.json`), {})).forEach(e => { if (now - e.seen <= LINES_KEEP_MS) add(e, 'hist', e.seen); });
+  const lines = [...groups.values()].map(g => ({ line: g.line, dc: g.dc, mode: g.mode, upcoming: g.upcoming, lastSeen: g.lastSeen,
+    dirs: [...g.dirs.entries()].sort((a, b) => b[1] - a[1]).map(e => e[0]).slice(0, 20), plats: [...g.plats].sort() }));
+  return json(res, 200, { id, ts: c.ts, lines });
 }
 
 // ── Hållplatsindex med trafikslag ──────────────────────────
@@ -436,6 +540,9 @@ const server = http.createServer(async (req, res) => {
 
   // ── GET /api/stop-index — hållplatser + trafikslag (cache 24 h) ──
   if (parts[0] === 'stop-index' && !parts[1]) return handleStopIndex(req, res);
+
+  // ── GET /api/stop-lines/:id — alla linjer vid en hållplats (prognos 20 h + minne) ──
+  if (parts[0] === 'stop-lines' && parts[1] && !parts[2]) return handleStopLines(req, res, parts[1]);
 
   // ── GET /api/proxy?url=... — Trafiklab/SL via cache + gränser ──
   if (parts[0] === 'proxy' && !parts[1]) return handleProxy(req, res, parsed);
