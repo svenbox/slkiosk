@@ -341,6 +341,13 @@ async function handleProxy(req, res, parsed) {
     result = { status: 502, type: 'application/json', body: Buffer.from(JSON.stringify({ error: 'Uppströms ej nåbar: ' + e.message })), ts: Date.now() };
   }
 
+  // SL svarar ibland med en tom avgångslista fast trafiken går. Ersätt inte ett färskt svar
+  // med avgångar med ett tomt: visa det förra (högst 10 min gammalt) och fråga igen nästa gång.
+  if (result.status === 200 && entry.good && now - entry.good.ts < 10 * 60_000 &&
+      /\/departures(\/|$)/.test(target.pathname) && depCount(result.body) === 0 && depCount(entry.good.body) > 0) {
+    console.warn(`[proxy] ${route.host}${target.pathname}: tomt svar, visar förra`);
+    return sendProxied(res, entry.good, 'STALE');
+  }
   if (result.status === 200) {
     rememberFromProxy(target.pathname, route, result.body);
     proxyCache.set(cacheKey, { good: result, bad: null });
@@ -350,6 +357,10 @@ async function handleProxy(req, res, parsed) {
   console.warn(`[proxy] ${route.host}${target.pathname} ← ${result.status}`);
   proxyCache.set(cacheKey, { good: entry.good || null, bad: result });
   return staleOk(entry) ? sendProxied(res, entry.good, 'STALE') : sendProxied(res, result, 'ERR');
+}
+
+function depCount(body) {
+  try { const d = JSON.parse(body).departures; return Array.isArray(d) ? d.length : -1; } catch { return -1; }
 }
 
 // ── Linjer per hållplats (för linjevalet i admin) ──────────
